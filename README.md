@@ -2,13 +2,22 @@
 
 Floating widget dock that replaces the Windows 10/11 taskbar (x64).
 
-**Edition by [Guilherme Balestrin](https://www.linkedin.com/in/guibalestrin/)** · Instagram [@guibalestrin](https://www.instagram.com/guibalestrin/). Based on [WinGlass](https://github.com/Ayoub-Yone/WinGlass) by Ayoub-Yone (MIT).
+**Edition by [Guilherme Balestrin](https://guibalestrin.vercel.app)** · [LinkedIn](https://www.linkedin.com/in/guibalestrin/) · Instagram [@guibalestrin](https://www.instagram.com/guibalestrin/). Based on [WinGlass](https://github.com/Ayoub-Yone/WinGlass) by Ayoub-Yone (MIT).
 
 Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back. Intro video and installer art: `cd promo && npm i && npm run render`.
 
 ![WinGlass](public/intro-poster.jpg)
 
 Pinned and open apps, built-in search, music, calendar, AI usage, system stats, volume and clock in a single bar.
+
+## Vídeos
+
+| Apresentação (30 s) | Como instalar (18 s) |
+| --- | --- |
+| [![Apresentação do WinGlass](videos/winglass-apresentacao-poster.jpg)](videos/winglass-apresentacao.mp4) | [![Como instalar](videos/winglass-instalacao-poster.jpg)](videos/winglass-instalacao.mp4) |
+| [▶ Assistir](videos/winglass-apresentacao.mp4) | [▶ Assistir](videos/winglass-instalacao.mp4) |
+
+Os vídeos foram feitos com [HyperFrames](https://hyperframes.heygen.com). Os arquivos-fonte HTML estão em `videos/fontes/`.
 
 ## Download e instalação
 

@@ -2,7 +2,7 @@
 
 ## This edition
 
-Modified and distributed by **Guilherme Balestrin** · Instagram [@guibalestrin](https://www.instagram.com/guibalestrin/) · [LinkedIn](https://www.linkedin.com/in/guibalestrin/)
+Modified and distributed by **Guilherme Balestrin** · [guibalestrin.vercel.app](https://guibalestrin.vercel.app) · Instagram [@guibalestrin](https://www.instagram.com/guibalestrin/) · [LinkedIn](https://www.linkedin.com/in/guibalestrin/)
 
 Based on [WinGlass](https://github.com/Ayoub-Yone/WinGlass) by Ayoub-Yone, MIT license.
 

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #0b0d12;
+        --ink: #f5f7fb;
+        --accent: #0a84ff;
+        --glass: rgba(255, 255, 255, 0.1);
+        --edge: rgba(255, 255, 255, 0.28);
+        --font-display: "Inter", sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: var(--font-display); color: var(--ink); }
+      .clip { position: absolute; inset: 0; }
+      .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      h1 { font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+      .lede { font-size: 44px; font-weight: 400; color: rgba(245, 247, 251, 0.72); }
+      .label { font-size: 30px; font-weight: 700; color: var(--accent); letter-spacing: 0.02em; text-transform: uppercase; }
+
+      /* Dock schematic: a pill at the bottom edge with real widget names on its tiles. */
+      #dock {
+        position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%);
+        width: 1380px; height: 150px; border-radius: 75px;
+        background: var(--glass); border: 2px solid var(--edge);
+        display: flex; align-items: center; justify-content: space-around; padding: 0 40px;
+      }
+      .tile { width: 116px; height: 116px; border-radius: 30px; background: rgba(255,255,255,0.14); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; font-size: 25px; font-weight: 700; text-align: center; line-height: 1.1; }
+      .tile.on { background: var(--accent); }
+
+      .key { display: inline-flex; align-items: center; justify-content: center; min-width: 170px; height: 150px; padding: 0 36px; border-radius: 28px; background: #1c2029; border: 2px solid var(--edge); font-size: 56px; font-weight: 900; }
+      .plus { font-size: 60px; font-weight: 700; color: rgba(245,247,251,0.5); margin: 0 26px; }
+
+      .row { display: flex; align-items: center; gap: 28px; font-size: 52px; font-weight: 700; padding: 22px 0; border-bottom: 2px solid rgba(255,255,255,0.1); width: 1100px; }
+      .row i { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); flex: none; }
+
+      .card { width: 1100px; border-radius: 40px; background: var(--glass); border: 2px solid var(--edge); padding: 64px 72px; }
+      .card li { font-size: 44px; line-height: 1.5; margin-left: 40px; color: rgba(245,247,251,0.9); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1920" data-height="1080">
+
+      <!-- 1. Title (0–3 s) -->
+      <div id="s1" class="clip center" data-start="0" data-duration="3.2" data-track-index="0">
+        <h1 id="title" style="font-size: 230px;">WinGlass</h1>
+        <p id="sub" class="lede" style="margin-top: 26px;">Um dock de vidro para o Windows</p>
+      </div>
+
+      <!-- 2. Dock (3.2–8.4 s) -->
+      <div id="s2" class="clip" data-start="3.2" data-duration="5.2" data-track-index="0">
+        <p id="dockLabel" class="label" style="position:absolute; left:0; right:0; top:200px; text-align:center;">Fica no pé da tela, sobre tudo</p>
+        <div id="dock">
+          <div class="tile on">Apps</div>
+          <div class="tile">Busca</div>
+          <div class="tile">Tocando agora</div>
+          <div class="tile">Calendário</div>
+          <div class="tile">Uso de IA</div>
+          <div class="tile">CPU</div>
+          <div class="tile">GPU</div>
+          <div class="tile">Volume</div>
+          <div class="tile">Relógio</div>
+        </div>
+      </div>
+
+      <!-- 3. Restore the taskbar (8.4–13.4 s) -->
+      <div id="s3" class="clip center" data-start="8.4" data-duration="5.2" data-track-index="0">
+        <div style="display:flex; align-items:center;">
+          <span class="key">Ctrl</span><span class="plus">+</span>
+          <span class="key">Alt</span><span class="plus">+</span>
+          <span class="key">Shift</span><span class="plus">+</span>
+          <span class="key">R</span>
+        </div>
+        <p id="keyLine" class="lede" style="margin-top: 60px;">Traz a barra do Windows de volta a qualquer momento</p>
+      </div>
+
+      <!-- 4. Features (13.6–20 s) -->
+      <div id="s4" class="clip center" data-start="13.6" data-duration="6.6" data-track-index="0">
+        <div style="display:flex; flex-direction:column; align-items:flex-start;">
+          <div class="row feat"><i></i>Apps fixados e abertos</div>
+          <div class="row feat"><i></i>Busca integrada</div>
+          <div class="row feat"><i></i>Música, calendário e Pomodoro</div>
+          <div class="row feat"><i></i>Uso de IA, CPU, GPU e memória</div>
+          <div class="row feat"><i></i>Volume, brilho e relógio</div>
+          <div class="row feat"><i></i>Temas de vidro líquido</div>
+        </div>
+      </div>
+
+      <!-- 5. Performance mode (20.2–25.2 s) -->
+      <div id="s5" class="clip center" data-start="20.2" data-duration="5" data-track-index="0">
+        <div class="card">
+          <p class="label">Configurações › Geral</p>
+          <h1 style="font-size: 96px; margin: 18px 0 40px;">Modo performance</h1>
+          <ul style="list-style: disc;">
+            <li class="pl">Pausa o vidro ao vivo: o dock mantém a última imagem</li>
+            <li class="pl">Tira o canvas WebGL e as animações</li>
+            <li class="pl">Usa menos RAM e GPU</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 6. End card (25.2–30 s) -->
+      <div id="s6" class="clip center" data-start="25.2" data-duration="4.8" data-track-index="0">
+        <h1 id="end" style="font-size: 120px;">Baixe o WinGlass</h1>
+        <p class="lede" style="margin-top: 36px;">github.com/guibalestrin/WinGlass-by-Guibalestrin</p>
+        <p id="credit" style="margin-top: 60px; font-size: 32px; color: rgba(245,247,251,0.6);">Edição de Guilherme Balestrin · guibalestrin.vercel.app</p>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const ease = "power3.out";
+
+      // 1
+      tl.fromTo("#title", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.8, ease }, 0.1);
+      tl.fromTo("#sub", { opacity: 0 }, { opacity: 1, duration: 0.6, ease }, 0.9);
+      tl.to("#s1", { opacity: 0, duration: 0.4, ease: "power1.in" }, 2.8);
+
+      // 2
+      tl.fromTo("#dockLabel", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease }, 3.4);
+      tl.fromTo("#dock", { opacity: 0, y: 120 }, { opacity: 1, y: 0, duration: 0.9, ease }, 3.6);
+      tl.fromTo("#dock .tile", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease, stagger: 0.08 }, 4.0);
+      tl.to("#s2", { opacity: 0, duration: 0.4, ease: "power1.in" }, 8.0);
+
+      // 3
+      tl.fromTo("#s3 .key", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease, stagger: 0.12 }, 8.8);
+      tl.fromTo("#s3 .plus", { opacity: 0 }, { opacity: 1, duration: 0.4, ease, stagger: 0.12 }, 9.0);
+      tl.fromTo("#keyLine", { opacity: 0 }, { opacity: 1, duration: 0.6, ease }, 10.0);
+      tl.to("#s3", { opacity: 0, duration: 0.4, ease: "power1.in" }, 13.0);
+
+      // 4
+      tl.fromTo("#s4 .feat", { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.5, ease, stagger: 0.35 }, 13.8);
+      tl.to("#s4", { opacity: 0, duration: 0.4, ease: "power1.in" }, 19.6);
+
+      // 5
+      tl.fromTo("#s5 .card", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease }, 20.4);
+      tl.fromTo("#s5 .pl", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.5, ease, stagger: 0.3 }, 21.0);
+      tl.to("#s5", { opacity: 0, duration: 0.4, ease: "power1.in" }, 24.8);
+
+      // 6
+      tl.fromTo("#end", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.7, ease }, 25.4);
+      tl.fromTo("#s6 .lede", { opacity: 0 }, { opacity: 1, duration: 0.6, ease }, 26.0);
+      tl.fromTo("#credit", { opacity: 0 }, { opacity: 1, duration: 0.6, ease }, 26.5);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

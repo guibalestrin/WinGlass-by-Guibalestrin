@@ -18,9 +18,18 @@ const Linkedin = () => (
   </svg>
 );
 
+// Site do autor: globo no mesmo traço das outras marcas.
+const Website = () => (
+  <svg width={14} height={14} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z" />
+  </svg>
+);
+
 const LINKS = [
   { label: "@guibalestrin", url: "https://www.instagram.com/guibalestrin/", Icon: Instagram },
   { label: "LinkedIn", url: "https://www.linkedin.com/in/guibalestrin/", Icon: Linkedin },
+  { label: "guibalestrin.vercel.app", url: "https://guibalestrin.vercel.app", Icon: Website },
 ];
 
 export function CreditLinks() {
