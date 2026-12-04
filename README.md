@@ -10,6 +10,15 @@ Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back. In
 
 Pinned and open apps, built-in search, music, calendar, AI usage, system stats, volume and clock in a single bar.
 
+## Download e instalação
+
+1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass---by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.0_x64-setup.exe`** (o instalador, em Assets).
+2. Execute o arquivo e siga o instalador. Ele é em português ou inglês.
+3. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em *Mais informações › Executar assim mesmo*. Isso acontece porque o instalador não tem assinatura digital. Só faça isso se você baixou o arquivo daqui.
+4. Para voltar a barra do Windows a qualquer momento: **Ctrl + Alt + Shift + R**.
+
+Quer conferir se o arquivo não foi alterado? Veja a seção [Verify the download](#verify-the-download) abaixo.
+
 ## Supported systems (x64)
 
 - **Windows 11** and **Windows 10**: every feature. Live liquid glass needs Windows 10 version 2004 or later; on older builds the dock keeps a frosted surface.
