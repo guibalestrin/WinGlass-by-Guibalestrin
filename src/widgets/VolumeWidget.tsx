@@ -157,7 +157,7 @@ function useAppSessions(open: boolean): [AppAudio[], (next: AppAudio[]) => void,
         })
         .catch((e) => alive && setError(errorMessage(e)));
     void load();
-    const timer = window.setInterval(load, 1000);
+    const timer = window.setInterval(load, 2000);
     return () => {
       alive = false;
       window.clearInterval(timer);

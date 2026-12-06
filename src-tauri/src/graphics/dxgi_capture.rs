@@ -88,9 +88,9 @@ const PANEL_MIN_INTERVAL: Duration = Duration::from_millis(66);
 /// Box painted over a baked-in pointer, physical px from its hotspot (covers large accessibility cursors).
 const POINTER_BOX: (i32, i32, i32, i32) = (-16, -16, 112, 112);
 
-const MAX_FPS: u64 = 30;
+const MAX_FPS: u64 = 20;
 /// « Mode économie » or Windows battery saver: the dock's glass refreshes at most this often.
-const ECO_MAX_FPS: u64 = 15;
+const ECO_MAX_FPS: u64 = 10;
 /// Extra desktop captured around the pill (physical px, clamped to the monitor) so the blur can
 /// pull in colour from outside the pill instead of smearing its own edge pixels.
 const BLUR_MARGIN: i32 = 64;

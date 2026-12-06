@@ -564,7 +564,7 @@ export function PinnedRunningApps({ preview: previewProp }: WidgetProps) {
         .finally(() => (pending = false));
     };
     load();
-    const timer = window.setInterval(load, 1500);
+    const timer = window.setInterval(load, 3000);
     const off = subscribe("apps:foreground", () => window.setTimeout(load, 60));
     return () => {
       alive = false;

@@ -227,7 +227,8 @@ impl Default for Settings {
             do_not_disturb: false,
             // « Lancer au démarrage de Windows » is on for a fresh install.
             launch_at_login: true,
-            eco_mode: crate::win32::os::low_end_pc(),
+            // Eco mode on for every fresh install: slower telemetry and glass refresh, less RAM and CPU.
+            eco_mode: true,
             performance_mode: false,
             accent: "#0A84FF".into(),
             language: "pt".into(),

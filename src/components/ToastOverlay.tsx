@@ -94,7 +94,7 @@ function ToastCard(props: { toast: LiveToast; fromBelow: boolean; onDismiss: (ke
             {toast.appIcon ? <AppIcon iconKey={toast.appIcon} size={26} /> : <Icon size={20} style={{ color: kind.color }} />}
           </div>
           <div className="min-w-0 flex-1 leading-snug">
-            <div className="truncate text-[11px] font-medium lb-muted">{toast.appName}</div>
+            {toast.appName && <div className="truncate text-[11px] font-medium lb-muted">{toast.appName}</div>}
             <div className="truncate text-[13.5px] font-semibold" title={toast.title}>{toast.title}</div>
             {toast.subtitle && <div className="line-clamp-2 break-words text-[12.5px] lb-muted">{toast.subtitle}</div>}
           </div>

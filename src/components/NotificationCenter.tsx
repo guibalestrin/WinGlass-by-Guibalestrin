@@ -232,8 +232,8 @@ function Notifications() {
             </div>
             <button className="lb-focus min-w-0 flex-1 border-none bg-transparent p-0 text-start leading-snug" style={{ color: "var(--lb-text)" }}>
               <span className="flex gap-2 text-[11px] font-medium lb-muted">
-                <span className="truncate">{n.appName}</span>
-                <span className="shrink-0">· {when(n.time)}</span>
+                {n.appName && <span className="truncate">{n.appName}</span>}
+                <span className="shrink-0">{n.appName ? "· " : ""}{when(n.time)}</span>
               </span>
               <span className="block truncate text-[13px] font-semibold">{n.title}</span>
               {n.subtitle && <span className="line-clamp-2 break-words text-[12px] lb-muted">{n.subtitle}</span>}

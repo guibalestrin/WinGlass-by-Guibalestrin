@@ -21,7 +21,7 @@ Os vídeos foram feitos com [HyperFrames](https://hyperframes.heygen.com). Os ar
 
 ## Download e instalação
 
-1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.1_x64-setup.exe`** (o instalador, em Assets).
+1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.2_x64-setup.exe`** (o instalador, em Assets).
 2. Execute o arquivo e siga o instalador. Ele é em português ou inglês.
 3. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em *Mais informações › Executar assim mesmo*. Isso acontece porque o instalador não tem assinatura digital. Só faça isso se você baixou o arquivo daqui.
 4. Para voltar a barra do Windows a qualquer momento: **Ctrl + Alt + Shift + R**.

@@ -28,7 +28,7 @@ use windows::core::PCWSTR;
 use super::{app_search, wide, window_manager};
 
 const SETTINGS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
-const POLL: Duration = Duration::from_millis(1000);
+const POLL: Duration = Duration::from_millis(2000);
 /// How often (in polls) the list of apps to silence is refreshed.
 const SYNC_EVERY: u32 = 3;
 
@@ -237,18 +237,47 @@ fn display_name(app_id: &str) -> String {
             }
         }
     }
-    app_id.split('!').next().unwrap_or(app_id).to_string()
+    fallback_name(app_id)
+}
+
+/// Prefix Windows gives toasts converted from tray balloons (`Shell_NotifyIcon` + `NIF_INFO`);
+/// the rest is the tray icon's GUID, which names no app.
+const BALLOON_PREFIX: &str = "Microsoft.Explorer.Notification.";
+
+fn is_balloon(app_id: &str) -> bool {
+    app_id.len() > BALLOON_PREFIX.len() && app_id[..BALLOON_PREFIX.len()].eq_ignore_ascii_case(BALLOON_PREFIX)
+}
+
+/// A readable name for an id the shell could not resolve: `C:\…\Lightshot.exe` -> `Lightshot`,
+/// `Vendor.App!Main` -> `Vendor.App`.
+fn fallback_name(app_id: &str) -> String {
+    let id = app_id.split('!').next().unwrap_or(app_id);
+    let file = id.rsplit(['\\', '/']).next().unwrap_or(id);
+    let stem = file.len().checked_sub(4).filter(|&i| file.is_char_boundary(i) && file[i..].eq_ignore_ascii_case(".exe")).map_or(file, |i| &file[..i]);
+    if stem.is_empty() { id.to_string() } else { stem.to_string() }
+}
+
+/// `(appName, title, subtitle)` for a toast. Tray balloons carry no app name, so their first line
+/// (the balloon title, usually the app's name) becomes the header instead of the raw GUID id.
+fn toast_texts(app_id: &str, lines: &[String]) -> Option<(String, String, String)> {
+    let first = lines.first()?;
+    if is_balloon(app_id) {
+        if lines.len() >= 2 {
+            return Some((first.clone(), lines[1].clone(), lines[2..].join(" · ")));
+        }
+        return Some((String::new(), first.clone(), String::new()));
+    }
+    Some((display_name(app_id), first.clone(), lines[1..].join(" · ")))
 }
 
 fn toast_spec(row: &Row) -> Option<serde_json::Value> {
     let lines = toast_lines(&String::from_utf8_lossy(&row.payload));
-    let first = lines.first()?;
-    let name = display_name(&row.app_id);
+    let (name, title, subtitle) = toast_texts(&row.app_id, &lines)?;
     let target = format!("{}{}", app_search::APPS_FOLDER_PREFIX, row.app_id);
     let mut spec = serde_json::json!({
         "id": format!("win-{}", row.id),
-        "title": first,
-        "subtitle": lines[1..].join(" · "),
+        "title": title,
+        "subtitle": subtitle,
         "appName": name,
         "kind": "app",
     });
@@ -357,6 +386,25 @@ pub fn start(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tray_balloon_toasts_use_their_title_instead_of_the_guid_id() {
+        let id = "Microsoft.Explorer.Notification.{95CF4E31-131B-E4C4-89F3-F8F5A1B2C3D4}";
+        let lines = vec!["Lightshot".to_string(), "Sua captura foi copiada".to_string()];
+        assert_eq!(
+            super::toast_texts(id, &lines),
+            Some(("Lightshot".into(), "Sua captura foi copiada".into(), String::new()))
+        );
+        let one = vec!["Só um texto".to_string()];
+        assert_eq!(super::toast_texts(id, &one), Some((String::new(), "Só um texto".into(), String::new())));
+        assert_eq!(super::toast_texts(id, &[]), None);
+    }
+
+    #[test]
+    fn unresolved_ids_fall_back_to_a_short_name() {
+        assert_eq!(super::fallback_name(r"{6D809377-6AF0-444B-8957-A3773F02200E}\Skillbrains\lightshot\Lightshot.exe"), "Lightshot");
+        assert_eq!(super::fallback_name("Vendor.App!Main"), "Vendor.App");
+    }
+
     #[test]
     fn toast_text_lines_are_decoded_and_attribution_is_skipped() {
         let xml = r#"<toast><visual><binding template="ToastGeneric"><text>Ana &amp; Bia</text><text><![CDATA[a < b]]></text><text>ol&#225;

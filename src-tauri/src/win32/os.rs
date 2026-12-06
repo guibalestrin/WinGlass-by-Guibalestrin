@@ -120,6 +120,7 @@ fn battery_saver_on() -> bool {
 }
 
 /// A PC that gets « Mode économie » on by default: 8 GB of RAM or less, or 4 logical processors or fewer.
+#[allow(dead_code)]
 pub fn low_end_pc() -> bool {
     let mut memory = windows::Win32::System::SystemInformation::MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<windows::Win32::System::SystemInformation::MEMORYSTATUSEX>() as u32,
