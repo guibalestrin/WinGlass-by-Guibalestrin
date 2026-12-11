@@ -1681,3 +1681,6 @@ html[data-eco="true"] .lb-frame-preset {
 .lb-frame-resize:active::after {
   opacity: 1;
 }
+
+/* Clipboard motion is cancellable and compositor-only; the glass capture pauses while moving. */
+html[data-window="clipboard"] #root > * { opacity: 0; will-change: opacity, transform; contain: layout paint style; }

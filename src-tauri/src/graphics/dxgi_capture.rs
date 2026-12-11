@@ -718,6 +718,7 @@ pub fn start(app: AppHandle) {
                                 last_panel = Instant::now();
                                 if let Some(seq) = seq {
                                     let _ = app.emit_to("settings", "glass:panel", seq);
+                                    let _ = app.emit_to("clipboard", "glass:panel", seq);
                                 }
                             }
                             Err(err) => set_status(&format!("error: {err}")),

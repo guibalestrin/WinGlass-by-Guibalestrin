@@ -1,4 +1,4 @@
-param([int]$Cycles = 3, [switch]$CustomSwitcher)
+param([int]$Cycles = 3, [switch]$CustomSwitcher, [switch]$ConfirmSelection)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
@@ -77,6 +77,10 @@ try {
     }
     [AltTabProbe]::keybd_event(9, 0, 2, [UIntPtr]::Zero)
     $selectionAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    if ($ConfirmSelection) {
+      Write-Output ('READY ' + ($cycle + 1))
+      if ([Console]::ReadLine() -ne 'release') { throw 'Selection confirmation was not received' }
+    }
     [AltTabProbe]::keybd_event(18, 0, 2, [UIntPtr]::Zero)
     Pump 600
     $results += [PSCustomObject]@{cycle=$cycle+1; started=$started; panelVisible=$visible; switched=([AltTabProbe]::GetForegroundWindow() -eq $b.Handle); panelClosed=(-not [AltTabProbe]::IsWindowVisible($panel)); selectionAt=$selectionAt; initial=$a.Handle.ToInt64(); expected=$b.Handle.ToInt64(); actual=[AltTabProbe]::GetForegroundWindow().ToInt64()}

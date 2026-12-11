@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { createInterface } from 'node:readline';
 
 const port = Number(process.env.WINGLASS_PROBE_PORT ?? 9333);
 const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
@@ -12,12 +13,18 @@ const socket = new WebSocket(dock.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
 let id = 0;
 const pending = new Map();
+async function readState() {
+  const request = ++id;
+  const result = new Promise(resolve => pending.set(request, resolve));
+  socket.send(JSON.stringify({id:request,method:'Runtime.evaluate',params:{ expression:'window.__TAURI_INTERNALS__.invoke("switcher_state")', awaitPromise:true, returnByValue:true }}));
+  const reply = await result;
+  return reply.result?.result?.value;
+}
 socket.onmessage = ({ data }) => {
   const reply = JSON.parse(data);
   if (pending.has(reply.id)) { pending.get(reply.id)(reply); pending.delete(reply.id); }
 };
 const states = [];
-const snapshots = [];
 let sampling = false;
 let keyboard = null;
 const sample = async () => {
@@ -34,7 +41,6 @@ const sample = async () => {
     if (state?.keyboard) keyboard = state.keyboard;
     if (state?.active && state.windows?.length) {
       states.push(state.selected);
-      snapshots.push({at:Date.now(),selected:state.selected,windows:state.windows.map(w=>w.hwnd)});
     }
   } finally { sampling = false; }
 };
@@ -44,16 +50,23 @@ let output = '';
 try {
   await sample();
   const before = keyboard;
-  const child = spawn('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-File',helper,'-Cycles','5','-CustomSwitcher'], {windowsHide:true});
-  child.stdout.on('data', chunk => output += chunk);
+  const child = spawn('powershell.exe', ['-NoProfile','-ExecutionPolicy','Bypass','-File',helper,'-Cycles','5','-CustomSwitcher','-ConfirmSelection'], {windowsHide:true});
+  const confirmed = [];
+  const lines = createInterface({ input: child.stdout });
+  lines.on('line', line => {
+    if (line.startsWith('READY ')) {
+      void readState().then(state => {
+        confirmed[Number(line.slice(6)) - 1] = state?.windows[state.selected]?.hwnd;
+        child.stdin.write('release\n');
+      });
+    } else output += line;
+  });
   child.stderr.on('data', chunk => process.stderr.write(chunk));
   const status = await new Promise((resolve, reject) => { child.on('exit', resolve); child.on('error', reject); });
   assert.equal(status, 0, 'Native probe failed');
   const results = JSON.parse(output);
   for (const r of results) {
-    const last = snapshots.findLast(s => s.at <= r.selectionAt);
-    r.selected = last?.selected;
-    r.selectedHwnd = last?.windows[last.selected];
+    r.selectedHwnd = confirmed[r.cycle - 1];
   }
   await sample();
   console.log(JSON.stringify({results, selections:[...new Set(states)],keyboardBefore:before,keyboardAfter:keyboard}));

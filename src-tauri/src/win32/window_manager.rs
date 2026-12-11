@@ -7,7 +7,7 @@
 //! toggles `set_ignore_cursor_events` only when the answer changes.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use once_cell::sync::Lazy;
@@ -158,6 +158,19 @@ fn pick_monitor(app: &AppHandle, preferred: Option<&str>) -> Option<Monitor> {
         }
     }
     app.primary_monitor().ok().flatten().or_else(|| monitors.into_iter().next())
+}
+
+// Include every display, not just the main dock's screen or the display count.
+// A secondary screen can change resolution, DPI or position without either changing.
+fn monitor_configuration(monitors: &[Monitor]) -> Vec<(Option<String>, i32, i32, u32, u32, u64, i32, i32, u32, u32)> {
+    let mut configuration: Vec<_> = monitors.iter().map(|m| {
+        let work = m.work_area();
+        (m.name().cloned(), m.position().x, m.position().y, m.size().width, m.size().height,
+         (m.scale_factor() * 1000.0).round() as u64,
+         work.position.x, work.position.y, work.size.width, work.size.height)
+    }).collect();
+    configuration.sort();
+    configuration
 }
 
 /// Position dock + toast windows for the current settings. Returns the layout sent to webviews.
@@ -317,6 +330,7 @@ pub fn modal_spec(label: &str, lang: Lang) -> Option<(f64, f64, &'static str)> {
         "switcher" => Some((1180.0, 660.0, "WinGlass • Alt + Tab")),
         // Win+A panel; its height follows the screen (`dock_right`).
         "center" => Some((380.0, 720.0, "WinGlass Center")),
+        "clipboard" => Some((380.0, 720.0, "WinGlass • Win + V")),
         _ => None,
     }
 }
@@ -335,6 +349,37 @@ pub fn modal_url(label: &str, tab: Option<&str>) -> String {
 /// user-data folder was first opened with, so runtime-created windows reuse the dock's verbatim.
 fn shared_browser_args(app: &AppHandle) -> Option<String> {
     app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone())
+}
+
+static CLIPBOARD_WANTED: AtomicBool = AtomicBool::new(false);
+static CLIPBOARD_IDLE: AtomicU64 = AtomicU64::new(0);
+static CLIPBOARD_BUILDING: AtomicBool = AtomicBool::new(false);
+
+/// Load while hidden; the frontend readiness handshake decides when to show it.
+pub fn prepare_clipboard(app: &AppHandle) -> Result<(), String> {
+    if app.get_webview_window("clipboard").is_some() { return Ok(()); }
+    if CLIPBOARD_BUILDING.swap(true, Ordering::SeqCst) { return Ok(()); }
+    OVERLAY_READY.lock().retain(|ready| ready != "clipboard");
+    let (width, height, title) = modal_spec("clipboard", Lang::En).unwrap();
+    let result = build_modal(app, "clipboard", None, width, height, title);
+    CLIPBOARD_BUILDING.store(false, Ordering::SeqCst);
+    result
+}
+
+pub fn toggle_clipboard(app: &AppHandle) -> Result<(), String> {
+    if CLIPBOARD_WANTED.load(Ordering::SeqCst) && (app.get_webview_window("clipboard").is_some() || CLIPBOARD_BUILDING.load(Ordering::SeqCst)) {
+        if !overlay_is_ready("clipboard") { return close_modal(app, "clipboard"); }
+        app.emit_to("clipboard", "clipboard:hide", ()).map_err(|e| e.to_string())
+    } else {
+        open_modal(app, "clipboard", None)
+    }
+}
+
+fn show_clipboard(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("clipboard") {
+        center_and_show(app, &window);
+        let _ = app.emit_to("clipboard", "clipboard:show", ());
+    }
 }
 
 /// Win+A: the center opens, or closes when it is already there.
@@ -368,7 +413,7 @@ fn dock_right(app: &AppHandle, window: &WebviewWindow) {
 }
 
 fn center_and_show(app: &AppHandle, window: &WebviewWindow) {
-    if window.label() == "center" {
+    if matches!(window.label(), "center" | "clipboard") {
         dock_right(app, window);
         let _ = window.show();
         let _ = window.set_focus();
@@ -421,6 +466,16 @@ fn center_and_show(app: &AppHandle, window: &WebviewWindow) {
 /// Must not be called from a synchronous command: creating a window from the IPC thread
 /// deadlocks on Windows. Async commands and the main thread (tray menu) are fine.
 pub fn open_modal(app: &AppHandle, label: &str, tab: Option<&str>) -> Result<(), String> {
+    if label == "clipboard" {
+        CLIPBOARD_IDLE.fetch_add(1, Ordering::SeqCst);
+        CLIPBOARD_WANTED.store(true, Ordering::SeqCst);
+        if let Err(error) = prepare_clipboard(app) {
+            CLIPBOARD_WANTED.store(false, Ordering::SeqCst);
+            return Err(error);
+        }
+        if overlay_is_ready(label) { show_clipboard(app); }
+        return Ok(());
+    }
     let lang = Lang::parse(&app.state::<AppState>().settings.read().language);
     let (width, height, title) = modal_spec(label, lang).ok_or_else(|| format!("window '{label}' cannot be opened"))?;
     if let Some(window) = app.get_webview_window(label) {
@@ -465,7 +520,7 @@ fn build_modal(app: &AppHandle, label: &str, tab: Option<&str>, width: f64, heig
     if label == "settings" {
         track_panel(&window.as_ref().window());
     }
-    center_and_show(app, &window);
+    if label != "clipboard" { center_and_show(app, &window); }
     Ok(())
 }
 
@@ -473,6 +528,24 @@ fn build_modal(app: &AppHandle, label: &str, tab: Option<&str>, width: f64, heig
 pub fn close_modal(app: &AppHandle, label: &str) -> Result<(), String> {
     if modal_spec(label, Lang::Pt).is_none() {
         return Err(format!("window '{label}' cannot be closed"));
+    }
+    if label == "clipboard" {
+        CLIPBOARD_WANTED.store(false, Ordering::SeqCst);
+        if let Some(window) = app.get_webview_window(label) { window.hide().map_err(|e| e.to_string())?; }
+        if app.get_webview_window("settings").is_none() { graphics::set_panel(0, None); }
+        // A short cache makes consecutive pastes instant, then returns the webview's memory.
+        let generation = CLIPBOARD_IDLE.fetch_add(1, Ordering::SeqCst) + 1;
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(10));
+            let app = handle.clone();
+            let _ = handle.run_on_main_thread(move || {
+                if CLIPBOARD_IDLE.load(Ordering::SeqCst) == generation && !CLIPBOARD_WANTED.load(Ordering::SeqCst) {
+                    if let Some(window) = app.get_webview_window("clipboard") { let _ = window.destroy(); }
+                }
+            });
+        });
+        return Ok(());
     }
     match app.get_webview_window(label) {
         Some(window) => window.destroy().map_err(|e| e.to_string()),
@@ -623,7 +696,7 @@ pub fn set_menu_backdrop(app: &AppHandle, rect: Option<[f64; 4]>, css_width: f64
 
 /// Bookkeeping once a modal window is gone: forget its hit regions and return its memory.
 pub fn on_modal_destroyed(label: &str) {
-    if label == "settings" || label == "center" {
+    if matches!(label, "settings" | "center" | "clipboard") {
         graphics::set_panel(0, None);
     }
     HIT_REGIONS.lock().remove(label);
@@ -850,9 +923,20 @@ pub fn prepare_overlay(window: &WebviewWindow) {
 /// Overlays whose webview has painted its first frame (see `mark_overlay_ready`).
 static OVERLAY_READY: Lazy<Mutex<Vec<String>>> = Lazy::new(|| Mutex::new(Vec::new()));
 
+pub fn overlay_is_ready(label: &str) -> bool {
+    OVERLAY_READY.lock().iter().any(|l| l == label)
+}
+
 /// Called once the webview painted: before that, a cold WebView2 (Windows boot) shows the huge
 /// overlay windows as opaque rectangles over the lower screen, so they stay hidden until now.
 pub fn mark_overlay_ready(app: &AppHandle, label: &str) {
+    if label == "clipboard" {
+        let mut ready = OVERLAY_READY.lock();
+        if !ready.iter().any(|item| item == label) { ready.push(label.to_string()); }
+        drop(ready);
+        if CLIPBOARD_WANTED.load(Ordering::SeqCst) { show_clipboard(app); }
+        return;
+    }
     if !is_dock_label(label) && label != "toast" {
         return;
     }
@@ -863,6 +947,11 @@ pub fn mark_overlay_ready(app: &AppHandle, label: &str) {
         }
         ready.push(label.to_string());
     }
+    // Keep the Windows taskbar usable until the primary dock has actually painted.
+    if label == "dock" {
+        let mode = app.state::<AppState>().settings.read().taskbar_mode.clone();
+        taskbar::apply(taskbar::TaskbarMode::parse(&mode));
+    }
     // Monitors may not have been enumerated yet when setup ran at boot.
     layout_windows(app);
     // A toast arriving behind a fullscreen app waits hidden; the watcher shows it on the way out.
@@ -870,6 +959,13 @@ pub fn mark_overlay_ready(app: &AppHandle, label: &str) {
         return;
     }
     if let Some(window) = app.get_webview_window(label) {
+        // The watcher may already have classified this dock while WebView2 was
+        // painting. First-frame readiness must not show it over a fullscreen app.
+        if is_dock_label(label) && app.state::<AppState>().settings.read().hide_on_fullscreen {
+            if let Ok(raw) = window.hwnd() {
+                if fullscreen_in_front(HWND(raw.0)) { return; }
+            }
+        }
         show_no_activate(&window);
     }
 }
@@ -1270,7 +1366,7 @@ fn sample_auto_hide(app: &AppHandle, dock_hwnd: HWND, edge: DockEdge) -> Option<
     let span = if edge.vertical() { (window.top, window.bottom) } else { (window.left, window.right) };
     let mut at_edge = at_reveal_edge(cursor, monitor, span, edge);
     let mut move_to = None;
-    if !at_edge {
+    if !at_edge && !app.state::<AppState>().settings.read().dock_all_monitors {
         if let Some((other, name)) = monitor_at(cursor).filter(|(r, _)| *r != monitor) {
             if at_reveal_edge(cursor, other, dock_span_on(other, edge), edge) {
                 at_edge = true;
@@ -1316,7 +1412,7 @@ pub fn start_fullscreen_watch(app: AppHandle) {
         .name("winglass-fullscreen".into())
         .spawn(move || {
             let mut hidden = false;
-            let mut last_monitor: Option<(i32, i32, u32, u32, u64)> = None;
+            let mut last_monitors = None;
             let mut cached_hwnd: isize = 0;
             let mut last_housekeeping = Instant::now() - HOUSEKEEPING_EVERY;
             let mut last_broadcast = Instant::now();
@@ -1328,8 +1424,7 @@ pub fn start_fullscreen_watch(app: AppHandle) {
             let mut dwell = EdgeDwell::default();
             let mut peek = false;
             let mut peek_away: Option<Instant> = None;
-            let mut extra_hidden: HashMap<String, bool> = HashMap::new();
-            let mut last_monitor_count = 0usize;
+            let mut extra_hidden: HashMap<String, (isize, bool)> = HashMap::new();
             loop {
                 let auto_on = app.state::<AppState>().settings.read().auto_hide_dock;
                 let foreground_changed = wait_foreground_change(if auto_on { auto_poll.min(FULLSCREEN_POLL) } else { FULLSCREEN_POLL });
@@ -1343,29 +1438,37 @@ pub fn start_fullscreen_watch(app: AppHandle) {
                 }
                 let dock_hwnd = HWND(cached_hwnd as *mut core::ffi::c_void);
 
+                // An explicit keyboard action must wake BOTH fullscreen and auto-hide.
+                // Handle it before the normal hide rule, even if activation of the
+                // previously hidden HWND has not yet produced a foreground change.
+                if KEYBOARD_REVEAL.swap(false, Ordering::SeqCst) {
+                    hidden = false;
+                    fullscreen = false;
+                    auto = AutoHide::default();
+                    peek = false;
+                    peek_away = None;
+                    dwell.reset();
+                    OVERLAYS_HIDDEN.store(false, Ordering::SeqCst);
+                    graphics::set_paused(false);
+                    let toast = app.get_webview_window("toast");
+                    show_overlays(&dock, toast.as_ref());
+                    emit_hidden(&app, false, false);
+                    // Retry after reasserting TOPMOST; the first activation may
+                    // have targeted the hidden dock behind an exclusive game.
+                    unsafe { let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(dock_hwnd); }
+                    continue;
+                }
+
                 if last_housekeeping.elapsed() >= HOUSEKEEPING_EVERY {
                     last_housekeeping = Instant::now();
                     taskbar::enforce_hidden();
                     graphics::dxgi_capture::verify_affinity();
-                    // A screen plugged in or out: add / drop its extra dock.
-                    let count = app.available_monitors().map(|m| m.len()).unwrap_or(0);
-                    if last_monitor_count != 0 && count != last_monitor_count {
-                        relayout_and_broadcast(&app);
-                    }
-                    last_monitor_count = count;
-                    // Display configuration changes (resolution / DPI / monitor unplugged).
-                    if let Ok(Some(monitor)) = dock.current_monitor() {
-                        let key = (
-                            monitor.position().x,
-                            monitor.position().y,
-                            monitor.size().width,
-                            monitor.size().height,
-                            (monitor.scale_factor() * 1000.0) as u64,
-                        );
-                        if last_monitor.is_some_and(|prev| prev != key) {
+                    if let Ok(monitors) = app.available_monitors() {
+                        let configuration = monitor_configuration(&monitors);
+                        if last_monitors.as_ref().is_some_and(|previous| *previous != configuration) {
                             relayout_and_broadcast(&app);
                         }
-                        last_monitor = Some(key);
+                        last_monitors = Some(configuration);
                     }
                 }
                 if last_broadcast.elapsed() >= Duration::from_secs(5) {
@@ -1382,12 +1485,21 @@ pub fn start_fullscreen_watch(app: AppHandle) {
                 // The fullscreen rule keeps its own cadence even while auto-hide polls at 35 ms.
                 if foreground_changed || last_fullscreen_check.elapsed() >= FULLSCREEN_POLL {
                     last_fullscreen_check = Instant::now();
-                    fullscreen = enabled && fullscreen_in_front(dock_hwnd);
+                    // Sample the foreground once so every display uses the same window,
+                    // and token/window/D3D queries do not grow with the display count.
+                    let foreground = if enabled { foreground_info(unsafe { GetForegroundWindow() }) } else { None };
+                    let d3d = enabled && d3d_fullscreen();
+                    fullscreen = enabled && monitor_rect_of(dock_hwnd)
+                        .is_some_and(|monitor| should_hide_for(foreground.as_ref(), monitor, d3d));
                     // Each extra dock hides only for a fullscreen app on its own monitor.
-                    for window in extra_docks(&app) {
+                    let extra = extra_docks(&app);
+                    extra_hidden.retain(|label, _| extra.iter().any(|w| w.label() == label));
+                    for window in extra {
                         let Ok(raw) = window.hwnd() else { continue };
-                        let hide = enabled && fullscreen_in_front(HWND(raw.0));
-                        let was = extra_hidden.insert(window.label().to_string(), hide).unwrap_or(false);
+                        let hide = enabled && monitor_rect_of(HWND(raw.0))
+                            .is_some_and(|monitor| should_hide_for(foreground.as_ref(), monitor, d3d));
+                        let was = extra_hidden.insert(window.label().to_string(), (raw.0 as isize, hide))
+                            .filter(|(hwnd, _)| *hwnd == raw.0 as isize).is_some_and(|(_, hidden)| hidden);
                         if hide && !was {
                             hide_overlay(&window);
                         } else if !hide && (was || foreground_changed) {
@@ -1438,12 +1550,6 @@ pub fn start_fullscreen_watch(app: AppHandle) {
                 if hide_now == hidden {
                     if !hidden {
                         // Auto-hide only runs while no fullscreen app already has the dock hidden.
-                        if KEYBOARD_REVEAL.swap(false, Ordering::SeqCst) {
-                            auto = AutoHide::default();
-                            graphics::set_paused(false);
-                            show_no_activate(&dock);
-                            emit_hidden(&app, false, false);
-                        }
                         let sample = if auto_on { sample_auto_hide(&app, dock_hwnd, edge) } else { Some((AutoHideSample::default(), None, true)) };
                         let sample = sample.map(|(s, move_to, near)| {
                             // Mid-slide the state machine needs its fine steps; otherwise poll by distance.
@@ -1483,7 +1589,7 @@ pub fn start_fullscreen_watch(app: AppHandle) {
                     // Let the slide-out finish, but abort if the foreground moves on meanwhile
                     // (Alt+Tab straight out of the game): hiding follows the current foreground only.
                     let interrupted = wait_foreground_change(SLIDE_OUT);
-                    if interrupted && !(enabled && fullscreen_in_front(dock_hwnd)) {
+                    if interrupted && (KEYBOARD_REVEAL.load(Ordering::SeqCst) || !(enabled && fullscreen_in_front(dock_hwnd))) {
                         fullscreen = false;
                         emit_hidden(&app, false, auto.is_hidden());
                         continue;

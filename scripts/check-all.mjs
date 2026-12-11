@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const checks = ["ambient", "calc", "dock-apps", "glass", "recipes", "search", "hit-regions", "transport"];
+const checks = ["ambient", "browser-menus", "calc", "clipboard", "dock-apps", "glass", "recipes", "search", "search-requests", "search-races", "hit-regions", "transport"];
 for (const check of checks) {
   const script = fileURLToPath(new URL(`check-${check}.mjs`, import.meta.url));
   const result = spawnSync(process.execPath, [script], { stdio: "inherit", shell: false });

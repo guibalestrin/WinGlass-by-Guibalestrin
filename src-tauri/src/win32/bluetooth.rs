@@ -61,7 +61,18 @@ pub fn devices() -> Result<Vec<BtDevice>, String> {
     let init = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
     let out = (|| -> windows::core::Result<Vec<BtDevice>> {
         let props = IIterable::<HSTRING>::from(vec![HSTRING::from(IS_CONNECTED), HSTRING::from(COD_MAJOR), HSTRING::from(LE_CATEGORY)]);
-        let found = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(&HSTRING::from(AQS), &props, DeviceInformationKind::AssociationEndpoint)?.join()?;
+        let operation = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(&HSTRING::from(AQS), &props, DeviceInformationKind::AssociationEndpoint)?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        // WinRT discovery can stay Started forever when the Bluetooth service is unavailable.
+        while operation.Status()?.0 == 0 { // AsyncStatus::Started
+            if std::time::Instant::now() >= deadline {
+                let _ = operation.Cancel();
+                return Err(windows::core::Error::new(windows::core::HRESULT(0x800705B4u32 as i32),
+                    "Bluetooth discovery timed out. Check the adapter and try again."));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let found = operation.GetResults()?;
         let mut out = Vec::new();
         for info in found {
             let name = info.Name()?.to_string();
@@ -89,6 +100,14 @@ pub fn devices() -> Result<Vec<BtDevice>, String> {
 #[cfg(test)]
 mod tests {
     use super::kind_of;
+
+    #[test]
+    fn discovery_finishes_even_when_the_bluetooth_service_does_not_answer() {
+        let started = std::time::Instant::now();
+        let result = super::devices();
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        if let Err(error) = result { assert!(!error.is_empty()); }
+    }
 
     #[test]
     fn device_classes_map_to_icons() {

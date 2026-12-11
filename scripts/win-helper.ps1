@@ -2,7 +2,7 @@
 # presses the emergency hotkey, probes winglass's window visibility (hover, fullscreen + Alt+Tab).
 # Prints one JSON object.
 param(
-  [Parameter(Mandatory = $true)][ValidateSet("taskbar", "memory", "hotkey", "windows", "hover", "fullscreen")][string]$Action,
+  [Parameter(Mandatory = $true)][ValidateSet("taskbar", "memory", "hotkey", "windows", "hover", "fullscreen", "native-start")][string]$Action,
   [int]$ProcessId = 0,
   [int]$X = 0,
   [int]$Y = 0
@@ -65,6 +65,24 @@ function Pump([int]$ms) {
 }
 
 switch ($Action) {
+  "native-start" {
+    $previousForeground = [WinGlassProbe]::GetForegroundWindow()
+    [WinGlassProbe]::Chord([byte[]](0x1B))
+    Start-Sleep -Milliseconds 150
+    try {
+      [WinGlassProbe]::keybd_event(0x5B, 0, 1, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 80
+      [WinGlassProbe]::keybd_event(0x5B, 0, 3, [UIntPtr]::Zero)
+      Start-Sleep -Milliseconds 450
+      [uint32]$startOwnerId = 0
+      [void][WinGlassProbe]::GetWindowThreadProcessId([WinGlassProbe]::GetForegroundWindow(), [ref]$startOwnerId)
+      $startOwner = (Get-Process -Id $startOwnerId -ErrorAction SilentlyContinue).ProcessName
+      @{ opened = $startOwner -in @('StartMenuExperienceHost','ShellExperienceHost'); owner = $startOwner } | ConvertTo-Json -Compress
+    } finally {
+      [WinGlassProbe]::Chord([byte[]](0x1B))
+      [void][WinGlassProbe]::SetForegroundWindow($previousForeground)
+    }
+  }
   "windows" {
     @{ visible = [WinGlassProbe]::VisibleWindows([uint32]$ProcessId); trayVisible = [WinGlassProbe]::TrayVisible() } | ConvertTo-Json -Compress
   }

@@ -70,8 +70,10 @@ export const ipc = {
   setTaskbarMode: (mode: TaskbarMode) => invoke<void>("set_taskbar_mode", { mode }),
   restoreTaskbarAndQuit: () => invoke<void>("restore_taskbar_and_quit"),
   notificationHistory: () => invoke<CenterNotification[]>("notification_history"),
-  openWindow: (label: "picker" | "settings" | "setup" | "mini-player" | "center", tab?: string) => invoke<void>("open_window", { label, tab: tab ?? null }),
-  closeWindow: async (label: "picker" | "settings" | "setup" | "mini-player" | "center") => {
+  openWindow: (label: "picker" | "settings" | "setup" | "mini-player" | "center" | "clipboard", tab?: string) => invoke<void>("open_window", { label, tab: tab ?? null }),
+  closeWindow: async (label: "picker" | "settings" | "setup" | "mini-player" | "center" | "clipboard") => {
+    // Clipboard owns a cancellable animation because its webview can be reused.
+    if (label === "clipboard") return invoke<void>("close_window", { label });
     // Closing our own window: play the CSS exit (index.css, data-closing) before it is destroyed.
     const root = document.documentElement;
     if (root.dataset.window === label && root.dataset.closing !== "true") {
@@ -235,6 +237,8 @@ export interface AppEvents {
   "telemetry:sample": TelemetrySample;
   "media:state": MediaState;
   "clipboard:changed": ClipItem[];
+  "clipboard:show": null;
+  "clipboard:hide": null;
   "audio:state": AudioState;
   "account:connected": AccountStatus;
   "glass:frame": number;

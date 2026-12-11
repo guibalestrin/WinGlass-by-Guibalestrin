@@ -17,20 +17,29 @@ static TABS_DENIED: AtomicU32 = AtomicU32::new(0);
 static TABS_TAGGED: AtomicU32 = AtomicU32::new(0);
 const DISPATCH: u32 = WM_APP + 0x45;
 const OWN_INPUT: usize = 0x5747_4C53;
-enum Action { Switch(i32), Search(u16), Center, }
+
+/// An unassigned key prevents Alt's menu activation and grants foreground rights to this process.
+/// Only action workers call this; input injection must never delay the low-level hook.
+pub(crate) fn mask_menu_key() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY};
+    let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
+        wVk: VIRTUAL_KEY(0xE8), dwFlags: flags, dwExtraInfo: OWN_INPUT, ..Default::default()
+    } } };
+    unsafe { SendInput(&[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32); }
+}
+enum Action { Switch(i32), Search, Center, Clipboard, MaskMenu }
 
 #[derive(Default)]
-struct Keys { active: bool, alt_held: bool, shift_held: bool, ctrl_held: bool }
+struct Keys { active: bool, alt_held: bool, shift_held: bool }
 impl Keys {
     // 0 = pass, ±1 = step, 2 = commit, 3 = cancel, 4 = swallow matching Tab release, 5..=8 = arrows.
-    fn key(&mut self, vk: u32, down: bool, alt: bool, shift: bool, ctrl: bool) -> i32 {
+    fn key(&mut self, vk: u32, down: bool, alt: bool, shift: bool, _ctrl: bool) -> i32 {
         match vk {
             0x12 | 0xA4 | 0xA5 => self.alt_held = down,
             0x10 | 0xA0 | 0xA1 => self.shift_held = down,
-            0x11 | 0xA2 | 0xA3 => self.ctrl_held = down,
             _ => {}
         }
-        if vk == 9 && down && (alt || self.alt_held || self.active) && !(ctrl || self.ctrl_held) {
+        if vk == 9 && down && (alt || self.alt_held || self.active) {
             self.active = true;
             return if shift || self.shift_held { -1 } else { 1 };
         }
@@ -50,7 +59,7 @@ impl Keys {
         0
     }
 }
-static KEYS: Mutex<Keys> = Mutex::new(Keys { active: false, alt_held: false, shift_held: false, ctrl_held: false });
+static KEYS: Mutex<Keys> = Mutex::new(Keys { active: false, alt_held: false, shift_held: false });
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,7 +69,7 @@ pub struct Item { hwnd: i64, pid: u32, title: String, icon_key: String }
 pub struct Snapshot { active: bool, selected: usize, windows: Vec<Item>, keyboard: KeyboardStatus }
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct KeyboardStatus { tabs_seen: u32, tabs_captured: u32, tabs_denied: u32, tabs_tagged: u32 }
+struct KeyboardStatus { tabs_seen: u32, tabs_captured: u32, tabs_denied: u32, tabs_tagged: u32, win_events: u32, win_blocked: u32, shell_blocked: bool }
 #[derive(Default)]
 struct Session { generation: u64, active: bool, loading: bool, pending_commit: bool, offset: i32, windows: Vec<Item> }
 static SESSION: Lazy<Mutex<Session>> = Lazy::new(|| Mutex::new(Session::default()));
@@ -68,10 +77,11 @@ static SESSION: Lazy<Mutex<Session>> = Lazy::new(|| Mutex::new(Session::default(
 fn index(offset: i32, len: usize) -> usize { if len == 0 { 0 } else { offset.rem_euclid(len as i32) as usize } }
 pub fn snapshot() -> Snapshot {
     let s = SESSION.lock();
+    let (win_events, win_blocked, shell_blocked) = super::win_key::keyboard_status();
     Snapshot { active: s.active, selected: index(s.offset, s.windows.len()), windows: s.windows.clone(),
         keyboard: KeyboardStatus { tabs_seen: TABS_SEEN.load(Ordering::Relaxed),
             tabs_captured: TABS_CAPTURED.load(Ordering::Relaxed), tabs_denied: TABS_DENIED.load(Ordering::Relaxed),
-            tabs_tagged: TABS_TAGGED.load(Ordering::Relaxed) } }
+            tabs_tagged: TABS_TAGGED.load(Ordering::Relaxed), win_events, win_blocked, shell_blocked } }
 }
 /// Grid navigation: left / right wrap around, up / down keep the column and stop at the edges.
 fn arrow(current: usize, len: usize, columns: usize, code: i32) -> usize {
@@ -200,6 +210,9 @@ pub fn finish(app: &AppHandle, cancel: bool, chosen: Option<i64>) {
 
 /// Bring the chosen window up: games the Windows way, minimized ones restored, the rest faded in.
 fn activate(hwnd: windows::Win32::Foundation::HWND) {
+    // Alt-up was consumed by another process's input queue. Claim the last-input
+    // activation right now, rather than relying on a mask sent at the first Tab.
+    mask_menu_key();
     if super::game_mode::is_game_window(hwnd) {
         super::game_mode::activate_game(hwnd);
         return;
@@ -213,7 +226,7 @@ fn activate(hwnd: windows::Win32::Foundation::HWND) {
             }
         }
         // Focusing alone leaves a minimized window minimized.
-        let _ = unsafe { ShowWindowAsync(hwnd, SW_RESTORE) };
+        super::genie::restore_window(hwnd);
         super::apps_enum::focus(hwnd);
         return;
     }
@@ -245,16 +258,11 @@ unsafe extern "system" fn keyboard(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
             // All holders only update a few fields; dropping a Tab on contention
             // leaks that event to the native Windows switcher.
             let action = KEYS.lock().key(info.vkCode, down, alt, shift, ctrl);
-            if matches!(action, -1 | 1) && !super::win_key::foreground_accepts_input() {
-                TABS_DENIED.fetch_add(1, Ordering::Relaxed);
-                KEYS.lock().active = false;
-                return unsafe { CallNextHookEx(None, code, wp, lp) };
-            }
             if action != 0 {
                 if matches!(action, -1 | 1) { TABS_CAPTURED.fetch_add(1, Ordering::Relaxed); }
                 if action != 4 {
                     let posted = unsafe { PostThreadMessageW(THREAD.load(Ordering::Relaxed), DISPATCH, WPARAM(action as isize as usize), LPARAM(0)) };
-                    if posted.is_err() { KEYS.lock().active = false; return unsafe { CallNextHookEx(None, code, wp, lp) }; }
+                    if posted.is_err() { KEYS.lock().active = false; return LRESULT(1); }
                 }
                 // Alt itself always reaches Windows so it can never remain logically pressed.
                 // Key releases must always reach Windows. A previously passed
@@ -281,32 +289,51 @@ pub fn start(app: AppHandle) {
             for action in pending {
                 match action {
                     Action::Switch(direction @ (-1 | 1)) => {
-                        use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY};
-                        let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
-                            wVk: VIRTUAL_KEY(0xE8), dwFlags: flags, dwExtraInfo: OWN_INPUT, ..Default::default()
-                        } } };
-                        SendInput(&[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32);
+                        mask_menu_key();
                         step(&app, direction);
                     },
                     Action::Switch(2) => finish(&app, false, None),
                     Action::Switch(code @ 5..=8) => navigate(&app, code),
                     Action::Switch(_) => finish(&app, true, None),
-                    Action::Search(vk) => super::win_key::open_search(vk),
+                    Action::Search => super::win_key::open_search(),
                     Action::Center => super::win_key::open_center(),
+                    Action::Clipboard => super::win_key::open_clipboard(),
+                    Action::MaskMenu => mask_menu_key(),
                 }
             }
         });
         if _worker.is_err() { return; }
-        let Ok(hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), Some(instance.into()), 0) else { return };
+        let mut hook = loop {
+            match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), Some(instance.into()), 0) {
+                Ok(hook) => break hook,
+                Err(error) => {
+                    super::exit_log(&format!("keyboard hook: {error}"));
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+            }
+        };
+        // Windows can silently discard a low-level hook after a stalled input queue.
+        // Replace it on its owner thread, installing the new one before removing the old one.
+        let timer = SetTimer(None, 1, 5000, None);
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
-            if msg.message == DISPATCH {
+            if msg.message == WM_TIMER && msg.wParam.0 == timer {
+                if let Ok(next) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), Some(instance.into()), 0) {
+                    let _ = UnhookWindowsHookEx(hook);
+                    hook = next;
+                }
+            } else if msg.message == DISPATCH {
                 let _ = actions.send(Action::Switch(msg.wParam.0 as isize as i32));
             } else if msg.message == super::win_key::WM_OPEN_SEARCH {
-                let _ = actions.send(Action::Search(msg.wParam.0 as u16));
+                let _ = actions.send(Action::Search);
             } else if msg.message == super::win_key::WM_OPEN_CENTER {
                 let _ = actions.send(Action::Center);
+            } else if msg.message == super::win_key::WM_OPEN_CLIPBOARD {
+                let _ = actions.send(Action::Clipboard);
+            } else if msg.message == super::win_key::WM_MASK_MENU {
+                let _ = actions.send(Action::MaskMenu);
             } else { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
         }
+        let _ = KillTimer(None, timer);
         let _ = UnhookWindowsHookEx(hook);
     });
 }
@@ -316,7 +343,8 @@ mod tests {
     use super::*;
     #[test] fn alt_tab_cycles_commits_and_keeps_shortcuts_available() {
         let mut k = Keys::default();
-        assert_eq!(k.key(9, true, true, false, true), 0); // Ctrl+Alt+Tab stays native.
+        assert_eq!(k.key(9, true, true, false, true), 1); // Ctrl+Alt+Tab also stays inside WinGlass.
+        assert_eq!(k.key(0xA4, false, false, false, false), 2);
         assert_eq!(k.key(9, true, true, false, false), 1);
         assert_eq!(k.key(9, false, true, false, false), 4);
         assert_eq!(k.key(9, true, true, true, false), -1);

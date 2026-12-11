@@ -285,8 +285,23 @@ export function Popover(props: {
       setStyle(next);
     };
     place();
+    // Auto-hide reveals move the anchor with a transform, which ResizeObserver cannot see.
+    const pill = el.closest(".lb-pill");
+    let frame = 0;
+    const follow = () => {
+      frame = 0;
+      place();
+      if (pill?.getAnimations().some((animation) =>
+        animation.playState === "running" && animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((key) => key.transform !== undefined),
+      )) frame = requestAnimationFrame(follow);
+    };
+    const scheduleFollow = () => { if (!frame) frame = requestAnimationFrame(follow); };
+    scheduleFollow();
+    pill?.addEventListener("transitionrun", scheduleFollow);
+    pill?.addEventListener("transitionend", scheduleFollow);
+    pill?.addEventListener("transitioncancel", scheduleFollow);
     // The tile moves when the dock changes width while the card is open (an app opens, another
-    // screen / DPI relayout): follow it. Event-driven, no per-frame measuring.
+    // screen / DPI relayout): follow size changes without polling while the dock is at rest.
     const resized = new ResizeObserver(place);
     resized.observe(el.closest(".lb-pill") ?? document.documentElement, { box: "border-box" });
     // Beside a side dock the card is centred on its tile: re-centre when its content grows.
@@ -295,6 +310,10 @@ export function Popover(props: {
     // A full dock scrolls its strip under the wheel: scroll events do not bubble, so capture them.
     window.addEventListener("scroll", place, true);
     return () => {
+      cancelAnimationFrame(frame);
+      pill?.removeEventListener("transitionrun", scheduleFollow);
+      pill?.removeEventListener("transitionend", scheduleFollow);
+      pill?.removeEventListener("transitioncancel", scheduleFollow);
       resized.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);

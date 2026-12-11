@@ -15,7 +15,7 @@ use windows::Win32::UI::Shell::{
     ABM_GETSTATE, ABM_SETSTATE, ABS_ALWAYSONTOP, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, FindWindowW, IsWindowVisible, SW_HIDE, SW_SHOWNA, ShowWindow,
+    FindWindowExW, FindWindowW, GetClassNameW, IsWindowVisible, SW_HIDE, SW_SHOWNA, ShowWindow,
 };
 use windows::core::w;
 
@@ -114,6 +114,22 @@ fn appbar_data() -> APPBARDATA {
         uEdge: 0,
         rc: RECT::default(),
         lParam: LPARAM(0),
+    }
+}
+
+/// Startup entries can run before Explorer. Wait without changing the native taskbar.
+pub fn wait_for_shell(timeout: std::time::Duration) -> bool {
+    wait_until(timeout, || unsafe {
+        FindWindowW(w!("Shell_TrayWnd"), None).is_ok_and(|hwnd| !hwnd.is_invalid())
+    })
+}
+
+fn wait_until(timeout: std::time::Duration, mut ready: impl FnMut() -> bool) -> bool {
+    let start = std::time::Instant::now();
+    loop {
+        if ready() { return true; }
+        if start.elapsed() >= timeout { return false; }
+        std::thread::sleep(std::time::Duration::from_millis(100).min(timeout.saturating_sub(start.elapsed())));
     }
 }
 
@@ -233,6 +249,19 @@ pub fn enforce_hidden() {
     }
 }
 
+/// Explorer can show a tray between watcher ticks (Start, display changes, shell animations).
+/// Called by the sentinel's object-show hook, only for the actual tray windows.
+pub fn on_window_shown(hwnd: HWND) {
+    if QUITTING.load(Ordering::SeqCst) || CURRENT_MODE.load(Ordering::SeqCst) != 2 {
+        return;
+    }
+    let mut class = [0u16; 64];
+    let len = unsafe { GetClassNameW(hwnd, &mut class) } as usize;
+    if matches!(String::from_utf16_lossy(&class[..len]).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
+        enforce_hidden();
+    }
+}
+
 /// Restore for good: the process is exiting.
 pub fn restore_for_exit() {
     QUITTING.store(true, Ordering::SeqCst);
@@ -241,6 +270,8 @@ pub fn restore_for_exit() {
 
 /// Unconditional, idempotent restoration of the native taskbar.
 pub fn restore() {
+    // Stop enforcement before showing windows, including object-show callbacks during restore.
+    CURRENT_MODE.store(0, Ordering::SeqCst);
     show_all();
     if MODIFIED.swap(false, Ordering::SeqCst) {
         let original = ORIGINAL_STATE.load(Ordering::SeqCst);
@@ -250,4 +281,27 @@ pub fn restore() {
     }
     CURRENT_MODE.store(0, Ordering::SeqCst);
     clear_persisted();
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn shell_ready_immediately() {
+        assert!(wait_until(Duration::ZERO, || true));
+    }
+
+    #[test]
+    fn shell_becomes_ready_after_login() {
+        let mut polls = 0;
+        assert!(wait_until(Duration::from_secs(2), || { polls += 1; polls == 3 }));
+        assert_eq!(polls, 3);
+    }
+
+    #[test]
+    fn missing_shell_does_not_wait_forever() {
+        assert!(!wait_until(Duration::ZERO, || false));
+    }
 }

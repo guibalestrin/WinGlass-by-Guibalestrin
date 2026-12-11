@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { bus } from "./EventBus";
 import { ipc, isExtraDock, subscribe } from "../lib/ipc";
 import { startTimeFormatted } from "../lib/format";
+import { searchRequests } from "../lib/searchRequests";
 import { normalizeLang, setActiveLang } from "../i18n";
 import type {
   AiUsageData,
@@ -160,6 +161,8 @@ export function startHub(options: { calendarTicks?: boolean } = {}): () => void 
   cleanups.push(subscribe("dock:layout", (dockLayout) => setHub({ dockLayout, position: dockLayout.position })));
   // `fullscreen` in the hub means "dock slid away": a fullscreen app, or auto-hide (dock window only).
   const isDock = new URLSearchParams(window.location.search).get("window") === "dock" && !isExtraDock;
+  // This listener survives while hidden widgets (including Search) are unmounted.
+  if (isDock) cleanups.push(subscribe("search:open", () => searchRequests.request()));
   let fullscreenApp = false;
   let autoHidden = false;
   const applyHidden = () => {

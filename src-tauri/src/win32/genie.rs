@@ -328,7 +328,7 @@ impl Drop for AnimationGuard {
 pub fn minimize(hwnd: HWND, icon: RECT) {
     let style = style();
     let Some(win) = visible_bounds(hwnd) else { return minimize_window(hwnd) };
-    spawn(hwnd, move |h| {
+    if !spawn(hwnd, move |h| {
         let funnel = (style != Style::Instant)
             .then(|| snapshot(h, win, true)).flatten()
             .and_then(|snap| {
@@ -347,7 +347,11 @@ pub fn minimize(hwnd: HWND, icon: RECT) {
             // No safe layered picture: let Windows perform the operation without an overlay.
             minimize_if_current(h);
         }
-    });
+    }) {
+        // A second click during restore must still minimize, even while its effect is winding down.
+        cancel_animation(hwnd);
+        minimize_window(hwnd);
+    }
 }
 
 /// Snapshot started on the mouse press (`prepare`): (window, when, picture once taken).
@@ -404,9 +408,14 @@ pub fn minimize_window(hwnd: HWND) {
     unsafe { let _ = ShowWindowAsync(hwnd, SW_MINIMIZE); }
 }
 
-/// Post a restore request without waiting for another process's UI thread.
+/// Post restore, then allow the target's UI thread a bounded interval to leave the iconic state.
 pub fn restore_window(hwnd: HWND) {
     unsafe { let _ = ShowWindowAsync(hwnd, SW_RESTORE); }
+    // Focusing a still-minimized window can fail before the queued restore has been processed.
+    let deadline = Instant::now() + Duration::from_millis(200);
+    while unsafe { IsIconic(hwnd).as_bool() } && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 /// Restore `hwnd` out of `icon`, then focus it with `focus`.

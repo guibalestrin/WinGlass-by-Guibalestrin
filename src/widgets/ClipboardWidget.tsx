@@ -27,7 +27,7 @@ function sampleClips(t: Translate): ClipItem[] {
 }
 
 /** Live list: first call starts the backend listener, then `clipboard:changed` keeps it current. */
-function useClipboard(enabled: boolean): [ClipItem[], (items: ClipItem[]) => void, string | null] {
+export function useClipboard(enabled: boolean): [ClipItem[], (items: ClipItem[]) => void, string | null] {
   const [items, setItems] = useState<ClipItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -51,7 +51,7 @@ function when(at: number): string {
   return Date.now() - at < 86_400_000 ? formatTime(d) : formatRelativeDay(d);
 }
 
-function ClipRow(props: { item: ClipItem; onPaste: () => void; onPin: () => void; onDelete: () => void }) {
+export function ClipRow(props: { item: ClipItem; onPaste: () => void; onPin: () => void; onDelete: () => void }) {
   const { item, onPaste, onPin, onDelete } = props;
   const { t } = useI18n();
   const PinIcon = item.pinned ? PinOff : Pin;
@@ -77,7 +77,7 @@ function ClipRow(props: { item: ClipItem; onPaste: () => void; onPin: () => void
         </span>
       </button>
       <button
-        className={`lb-icon-btn h-6 w-6 shrink-0 ${item.pinned ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
+        className={`lb-icon-btn lb-focus h-6 w-6 shrink-0 ${item.pinned ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
         aria-label={item.pinned ? t("clipboard.unpin") : t("clipboard.pin")}
         title={item.pinned ? t("clipboard.unpin") : t("clipboard.pin")}
         aria-pressed={item.pinned}
@@ -86,7 +86,7 @@ function ClipRow(props: { item: ClipItem; onPaste: () => void; onPin: () => void
         <PinIcon size={12} strokeWidth={2.4} />
       </button>
       <button
-        className="lb-icon-btn h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        className="lb-icon-btn lb-focus h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         aria-label={t("common.delete")}
         title={t("common.delete")}
         onClick={onDelete}

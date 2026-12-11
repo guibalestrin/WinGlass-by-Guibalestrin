@@ -15,6 +15,7 @@ import { broadcast, ipc, subscribe } from "./lib/ipc";
 // One chunk per window: each WebView2 renderer parses and keeps only the code it shows (the toast
 // window no longer carries Settings, the widget registry or the motion studio).
 const DockContainer = lazy(() => import("./components/DockContainer").then((m) => ({ default: m.DockContainer })));
+const ClipboardHistory = lazy(() => import("./components/ClipboardHistory").then((m) => ({ default: m.ClipboardHistory })));
 const NotificationCenter = lazy(() => import("./components/NotificationCenter").then((m) => ({ default: m.NotificationCenter })));
 const MotionVideoStudio = lazy(() => import("./components/MotionVideoStudio").then((m) => ({ default: m.MotionVideoStudio })));
 const SettingsModal = lazy(() => import("./components/SettingsModal").then((m) => ({ default: m.SettingsModal })));
@@ -23,11 +24,12 @@ const ToastOverlay = lazy(() => import("./components/ToastOverlay").then((m) => 
 const WidgetPickerModal = lazy(() => import("./components/WidgetPickerModal").then((m) => ({ default: m.WidgetPickerModal })));
 const WindowSwitcher = lazy(() => import("./components/WindowSwitcher").then((m) => ({ default: m.WindowSwitcher })));
 
-export type WindowKind = "dock" | "toast" | "picker" | "settings" | "setup" | "mini-player" | "motion" | "switcher" | "center";
+export type WindowKind = "dock" | "toast" | "picker" | "settings" | "setup" | "mini-player" | "motion" | "switcher" | "center" | "clipboard";
 
 export function currentWindow(): WindowKind {
   const w = new URLSearchParams(window.location.search).get("window");
   if (w === "switcher") return "switcher";
+  if (w === "clipboard") return "clipboard";
   if (w === "center") return "center";
   if (w?.startsWith("motio")) return "motion";
   if (w === "toast" || w === "picker" || w === "settings" || w === "setup" || w === "mini-player" || w === "motion") return w;
@@ -58,6 +60,8 @@ function DockWindow() {
   }, []);
   useEffect(() => {
     const stopHub = startHub({ calendarTicks: true });
+    // Keep recording even when the Clipboard tile is absent from the layout.
+    void ipc.clipboardList().catch((error) => console.warn("[winglass] clipboard listener", error));
     const stopEngine = AutomationEngine.start();
     const offTest = subscribe("automation:test", ({ rule }) => {
       const result = AutomationEngine.test(rule);
@@ -82,6 +86,7 @@ function PlainWindow(props: { children: React.ReactNode }) {
 function WindowContent({ kind }: { kind: WindowKind }) {
   switch (kind) {
     case "switcher": return <PlainWindow><WindowSwitcher /></PlainWindow>;
+    case "clipboard": return <ClipboardHistory />;
     case "center": return <PlainWindow><NotificationCenter /></PlainWindow>;
     case "toast":
       return (
@@ -133,8 +138,16 @@ export default function App() {
     const block = (e: MouseEvent) => {
       if (!(e.target as HTMLElement).closest("input, textarea")) e.preventDefault();
     };
-    window.addEventListener("contextmenu", block);
-    return () => window.removeEventListener("contextmenu", block);
+    const blockPrint = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") e.preventDefault();
+    };
+    // Capture before portaled popovers stop propagation and leak WebView2's Print menu.
+    window.addEventListener("contextmenu", block, true);
+    window.addEventListener("keydown", blockPrint, true);
+    return () => {
+      window.removeEventListener("contextmenu", block, true);
+      window.removeEventListener("keydown", blockPrint, true);
+    };
   }, [kind]);
 
   // Portuguese until settings arrive (it is the first-launch default); switches live afterwards.

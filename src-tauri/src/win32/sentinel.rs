@@ -18,7 +18,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EVENT_SYSTEM_FOREGROUND, GetMessageW,
-    MSG, RegisterClassW, RegisterWindowMessageW, TranslateMessage, WINEVENT_OUTOFCONTEXT,
+    MSG, RegisterClassW, RegisterWindowMessageW, TranslateMessage, WINEVENT_OUTOFCONTEXT, EVENT_OBJECT_SHOW,
     WINEVENT_SKIPOWNPROCESS, WM_ENDSESSION, WM_HOTKEY, WM_QUERYENDSESSION, WNDCLASSW,
     WM_CLOSE, WS_EX_TOOLWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP, LWA_ALPHA,
     SetLayeredWindowAttributes, ShowWindow, SW_SHOWNOACTIVATE, DestroyWindow, PostThreadMessageW, WM_QUIT, WM_DEVICECHANGE,
@@ -131,6 +131,15 @@ unsafe extern "system" fn foreground_hook(
     }
 }
 
+unsafe extern "system" fn object_show_hook(
+    _hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, object: i32, child: i32,
+    _thread: u32, _time: u32,
+) {
+    if object == 0 && child == 0 && !hwnd.is_invalid() {
+        taskbar::on_window_shown(hwnd);
+    }
+}
+
 /// End the sentinel's message loop (app exit). Restoration never depends on it: every exit path
 /// restores the taskbar itself.
 pub fn stop() {
@@ -208,6 +217,8 @@ pub fn start(callback: Callback) {
                 0,
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
             );
+            let show_hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, None,
+                Some(object_show_hook), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
             // Laptop panel brightness pushed by Windows (Fn keys): no polling. Desktops never send it.
             let brightness_note = RegisterPowerSettingNotification(HANDLE(hwnd.0), &brightness::VIDEO_CURRENT_BRIGHTNESS, DEVICE_NOTIFY_WINDOW_HANDLE).ok();
@@ -223,6 +234,9 @@ pub fn start(callback: Callback) {
             }
             if !hook.is_invalid() {
                 let _ = UnhookWinEvent(hook);
+            }
+            if !show_hook.is_invalid() {
+                let _ = UnhookWinEvent(show_hook);
             }
             let _ = UnregisterHotKey(Some(hwnd), HOTKEY_RESTORE_ID);
             let _ = DestroyWindow(hwnd);

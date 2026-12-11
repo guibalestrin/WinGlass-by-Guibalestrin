@@ -1,8 +1,8 @@
 //! Clipboard history (« Presse-papiers » widget): the last texts and images copied, one click pastes
 //! an item back into the app that had focus, pinned items survive restarts.
 //!
-//! * Lazy: the listener (message-only window + `AddClipboardFormatListener`) starts with the first
-//!   `clipboard_list` call, i.e. only once a Clipboard widget is on the dock.
+//! * The listener (message-only window + `AddClipboardFormatListener`) starts with the dock's
+//!   first `clipboard_list` call, so Win+V also works without the Clipboard widget.
 //! * Privacy: content a password manager marks private (`ExcludeClipboardContentFromMonitorProcessing`,
 //!   `CanIncludeInClipboardHistory` = 0, `Clipboard Viewer Ignore`) is never read. Unpinned history
 //!   lives in memory only; only items the user pins are written to the database (`kv.clipboard_pins`).

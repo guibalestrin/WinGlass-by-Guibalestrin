@@ -269,6 +269,7 @@ fn save_pins(state: &AppState, pins: Vec<apps_enum::Pin>) -> Result<(), String> 
 /// Appends to the WinGlass pin list (dock order = list order); no-op if already pinned.
 #[tauri::command]
 pub async fn pin_app(state: State<'_, AppState>, target: String, name: String, icon_key: String) -> Result<(), String> {
+    let target = apps_enum::pin_target(&target, &icon_key).to_string();
     let lookup = target.clone();
     let exe = blocking(move || Ok(apps_enum::target_exe(&lookup))).await?;
     let mut pins = apps_enum::pins();
@@ -305,8 +306,8 @@ pub fn set_dock_icon_rects(icons: Vec<(i64, [i32; 4])>) {
 
 /// `icon`: the dock icon's screen rect [left, top, right, bottom] (physical px) for the genie animation.
 #[tauri::command]
-pub fn activate_window(hwnd: i64, icon: Option<[i32; 4]>) -> Result<(), String> {
-    apps_enum::activate_window(hwnd, icon)
+pub async fn activate_window(hwnd: i64, icon: Option<[i32; 4]>) -> Result<(), String> {
+    blocking(move || apps_enum::activate_window(hwnd, icon)).await
 }
 
 #[tauri::command]
@@ -659,8 +660,7 @@ pub async fn close_app_window(hwnd: i64) -> Result<(), String> {
     blocking(move || crate::win32::window_previews::close(hwnd)).await
 }
 
-/// The main dock turns the lone-Windows-key hook on while `winKeySearch` is on and its Search widget is
-/// shown, and off otherwise (Start then opens as usual). Extra docks are refused.
+/// Search widget lifecycle notification; native shell shortcuts remain blocked until WinGlass exits.
 #[tauri::command]
 pub fn set_win_key_search(app: AppHandle, window: WebviewWindow, enabled: bool) -> Result<(), String> {
     if window.label() != "dock" {
@@ -980,7 +980,7 @@ mod tests {
 // Clipboard history
 // ---------------------------------------------------------------------------------------------
 
-/// Starts the listener on first use (a Clipboard widget mounted).
+/// Starts the listener on first use (the main dock starts recording for Win+V).
 #[tauri::command]
 pub fn clipboard_list(app: AppHandle) -> Result<Vec<clipboard::ClipView>, String> {
     clipboard::ensure_started(&app)?;

@@ -26,12 +26,13 @@ export function smokeFor(luminance: number): { dim: number; veil: number } {
   return { dim, veil };
 }
 
-export function PanelBackdrop(props: { onState: (state: BackdropState) => void }) {
+export function PanelBackdrop(props: { onState: (state: BackdropState) => void; enabled?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const report = useRef(props.onState);
   report.current = props.onState;
 
   useEffect(() => {
+    if (props.enabled === false) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     const root = canvas?.parentElement;
@@ -110,7 +111,7 @@ export function PanelBackdrop(props: { onState: (state: BackdropState) => void }
       off();
       void offMoved?.then((unlisten) => unlisten()).catch(() => undefined);
     };
-  }, []);
+  }, [props.enabled]);
 
   return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }

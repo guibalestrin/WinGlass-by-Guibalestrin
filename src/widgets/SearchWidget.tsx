@@ -21,6 +21,7 @@ import { Popover, WidgetCard } from "../components/ui";
 import { useI18n, type TranslationKey } from "../i18n";
 import { evaluate } from "../lib/calc";
 import { fold } from "../lib/smartSearch";
+import { searchRequests } from "../lib/searchRequests";
 import { useSettings } from "../lib/hooks";
 import { errorMessage, ipc, isExtraDock, subscribe } from "../lib/ipc";
 import type { AppEntry, AppHit, ClipItem, HungApp, PathHit, WidgetProps } from "../types/winglass";
@@ -131,7 +132,7 @@ export function SearchWidget({ span, preview }: WidgetProps) {
     () =>
       preview || isExtraDock
         ? undefined
-        : subscribe("search:open", () => {
+        : searchRequests.subscribe(() => {
             if (keyboardVisible.current) {
               keyboardVisible.current = false;
               setKeyboardOpen(false);
@@ -192,13 +193,13 @@ export function SearchWidget({ span, preview }: WidgetProps) {
   // Debounced search; stale answers (slower than a newer keystroke) are dropped.
   useEffect(() => {
     if (preview) return;
+    const id = ++seq.current;
     if (!q) {
       setHits([]);
       setPaths([]);
       setOpen(false);
       return;
     }
-    const id = ++seq.current;
     const timer = window.setTimeout(() => {
       const request: Promise<void> = looksLikePath(q)
         ? ipc.completePath(q).then((r) => {

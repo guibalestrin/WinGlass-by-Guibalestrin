@@ -2,6 +2,8 @@
 
 Floating widget dock that replaces the Windows 10/11 taskbar (x64).
 
+**Win + V** abre o histórico de cópias do WinGlass em um painel de vidro, com busca, filtros de textos/imagens e itens fixados separados dos recentes. Clique em um item para colar no aplicativo anterior; Escape ou um clique fora fecha o painel. O histórico é capturado enquanto o WinGlass estiver aberto, mesmo sem o widget no dock. Limpar preserva os fixados; somente itens fixados são salvos após fechar o app. O painel mantém um cache de 10 segundos para reaberturas rápidas e depois destrói sua janela para liberar memória. Enquanto oculto, ele não acompanha mudanças da lista nem atualiza a captura do vidro; o serviço de histórico continua registrando as cópias. A animação respeita a preferência de redução de movimento do Windows.
+
 **Edition by [Guilherme Balestrin](https://guibalestrin.vercel.app)** · [LinkedIn](https://www.linkedin.com/in/guibalestrin/) · Instagram [@guibalestrin](https://www.instagram.com/guibalestrin/). Based on [WinGlass](https://github.com/Ayoub-Yone/WinGlass) by Ayoub-Yone (MIT).
 
 Press **Ctrl + Alt + Shift + R** at any time to get the Windows taskbar back. Intro video and installer art: `cd promo && npm i && npm run render`.
@@ -21,7 +23,7 @@ Os vídeos foram feitos com [HyperFrames](https://hyperframes.heygen.com). Os ar
 
 ## Download e instalação
 
-1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.2_x64-setup.exe`** (o instalador, em Assets).
+1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.3_x64-setup.exe`** (o instalador, em Assets).
 2. Execute o arquivo e siga o instalador. Ele é em português ou inglês.
 3. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em *Mais informações › Executar assim mesmo*. Isso acontece porque o instalador não tem assinatura digital. Só faça isso se você baixou o arquivo daqui.
 4. Para voltar a barra do Windows a qualquer momento: **Ctrl + Alt + Shift + R**.
@@ -55,13 +57,23 @@ Requirements: Windows 10/11 x64, Node 24+, Rust stable (MSVC), Visual Studio Bui
 
 ```bash
 npm ci
-npm test                           # eight frontend checks, including input-capture and media-control recovery
+npm test                           # frontend checks, including input capture and search races
 npm run build                       # TypeScript check + bundle
 cd src-tauri && cargo test --lib    # backend tests
 cd .. && npm run tauri build        # NSIS + MSI installers in <target>/release/bundle/
 npm run tauri dev                   # run in development
 npm run dev:isolated                # development with a separate test profile
 ```
+
+Para repetir os testes no desktop, feche o WinGlass, execute `npm run build:diagnostic` e depois `npm run test:startup` e `npm run test:desktop`. O teste de inicialização verifica três aberturas consecutivas a partir da pasta do Windows, proteção contra instâncias duplicadas e recuperação da barra nativa após encerramentos forçados. Também pode testar o executável de produção: `node scripts/check-startup-live.mjs src-tauri/target/release/winglass.exe`. O teste de desktop usa um perfil temporário, movimenta o mouse, abre janelas de teste e verifica os ícones, tela cheia, pesquisa pela tecla Windows, Alt+Tab e recuperação da barra de tarefas. O serviço Bluetooth indisponível deve retornar um erro em até três segundos. Configurações e dados do perfil de teste são descartados ao terminar. A compilação de diagnóstico abre a porta local 9333; use `npm run tauri build` para gerar a versão de uso normal sem essa porta. O script antigo `verify-e2e.mjs` mantém expectativas de uma versão anterior; use a bateria `test:desktop` para esta versão.
+
+Validação local em 07/12/2026: 203 testes Rust aprovados (7 ignorados), 11 verificações de frontend e 20 verificações de desktop aprovadas; TypeScript e compilação de produção aprovados, e `npm audit` sem vulnerabilidades conhecidas. Os testes de desktop incluíram oito ciclos de minimizar/restaurar com e sem animação, seis ciclos da tecla Windows em tela cheia, cinco sessões de Alt+Tab, 43 widgets no catálogo e abertura pelo ícone fixado. O menu do navegador com a opção Print é bloqueado também nos painéis flutuantes; Ctrl+P não abre impressão no WinGlass, e os campos de texto mantêm os menus de edição. Neste PC, o serviço Bluetooth não respondeu; foi validado o retorno de erro com prazo limitado. A análise Clippy com `-D warnings` ainda reprova por avisos existentes no projeto. Essas verificações não cobrem todas as combinações de hardware, jogos, aplicativos elevados e serviços externos.
+
+Bloqueio de segurança observado em 07/12/2026: o Microsoft Defender registrou `Trojan:Win32/Bearfoos.A!ml` no executável instalado e no build release, com ação de quarentena. A atualização instalada ficou bloqueada, a barra nativa foi restaurada e a proteção foi mantida. Os testes funcionais acima não descartam essa detecção; é necessária uma análise separada antes de reinstalar ou distribuir o executável.
+
+Em nova tentativa solicitada pelo usuário no mesmo dia, a proteção em tempo real já estava desativada. Duas verificações manuais do Defender, no build e na cópia instalada, terminaram sem nova detecção; o WinGlass foi iniciado novamente. O agente não alterou a configuração de proteção. Esse resultado não descarta a detecção anterior nem garante que uma verificação futura não volte a bloqueá-lo.
+
+Validação da versão 1.3.3 em 10/12/2026: 12 verificações de frontend aprovadas, build TypeScript/Vite aprovado, 207 testes Rust aprovados (7 ignorados) e `npm audit` sem vulnerabilidades conhecidas. Os testes interativos de desktop/inicialização não foram repetidos nesta publicação porque o aplicativo instalado estava em uso.
 
 Build output stays inside `src-tauri/target/`; this copy does not require the original author's `C:/BuildCache` directory or private update-signing key. Signed updater artifacts are disabled. To re-enable upstream distribution, enable `createUpdaterArtifacts`, configure a signing key and use `--features upstream-updater` explicitly.
 
@@ -73,11 +85,13 @@ Validation: eight frontend checks and 186 native tests passed. Five explicitly i
 
 If a terminal opened before Rust installation reports that Cargo is missing, use `npm run dev:isolated`: it adds the user's Rust tool directory to the child process environment and keeps test settings in `.dev-data/`.
 
+Popovers follow the dock's transform while it reveals from auto-hide, then stop tracking frames when the animation settles. The desktop regression check measures the search popup's separation from the dock after a Windows-key reveal across all four dock positions and three sizes.
+
 Runtime-oriented release profile (`opt-level = 2`, thin LTO, stripped symbols), no packer and no unusual linker options. The executable embeds a Windows manifest: `asInvoker` (never admin rights) and the supported Windows versions.
 
 Stack: Tauri v2 (Rust, `windows` crate), React 19, TypeScript, Tailwind CSS v4, WebGL2.
 
-Windows key search is enabled by default and migrated once for existing profiles. The global hook is installed at startup when Search is available, and opening search reveals the auto-hidden dock. The selected window effect also supplies a custom Alt+Tab picker with live thumbnails; hold Alt and press Tab / Shift+Tab to choose, release Alt to activate, or press Escape to cancel. Ctrl+Alt+Tab remains native, and elevated windows retain the native switching fallback. The effects renderer is optimized in development builds as well as release builds.
+While WinGlass runs, both Windows keys and their native shortcuts are consumed from key-down through key-up. A lone press opens WinGlass Search when enabled; Win+A opens its center when enabled. Disabling or removing those widgets keeps native panels blocked. Ctrl+Esc, Ctrl+Shift+Esc, Alt+Esc and Alt+Space are also blocked; exiting WinGlass restores normal shortcuts without changing Windows policies. Ctrl+Alt+Del remains reserved to Windows. The hook does no process-token queries or UI work and is renewed on its own thread to recover from silent removal. Alt+Tab and Ctrl+Alt+Tab use the WinGlass picker with live thumbnails; hold Alt and press Tab / Shift+Tab to choose, release Alt to activate, or press Escape to cancel. The effects renderer is optimized in development builds as well as release builds.
 
 App icons now use a consistent transparent canvas with excess padding removed, a refreshed on-disk cache, and a lower magnification bound. Media controls have their own native worker so album-art loading cannot queue a play/pause request; visual feedback is immediate and rolls back when a player rejects a command.
 

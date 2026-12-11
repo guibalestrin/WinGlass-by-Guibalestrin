@@ -88,7 +88,21 @@ static PINS: Lazy<Mutex<Option<Vec<Pin>>>> = Lazy::new(|| Mutex::new(None));
 /// Unpinned app keys in the order they first appeared, so focus (EnumWindows z-order) never reorders the dock.
 static LAUNCH_ORDER: Lazy<Mutex<Vec<String>>> = Lazy::new(|| Mutex::new(Vec::new()));
 
-pub fn set_pins(pins: Vec<Pin>) {
+/// Store executable paths change on updates; the icon already carries the stable activation ID.
+pub fn pin_target<'a>(target: &'a str, icon_key: &'a str) -> &'a str {
+    if target.to_ascii_lowercase().ends_with(".exe")
+        && icon_key.strip_prefix(super::app_search::APPS_FOLDER_PREFIX).is_some_and(|id| !id.is_empty())
+    {
+        icon_key
+    } else {
+        target
+    }
+}
+
+pub fn set_pins(mut pins: Vec<Pin>) {
+    for pin in &mut pins {
+        pin.target = pin_target(&pin.target, &pin.icon_key).to_string();
+    }
     *PINS.lock() = Some(pins);
 }
 
@@ -496,10 +510,22 @@ fn pin_owns(pin: &Pin, exe: &str, aumid: Option<&str>) -> bool {
 
 #[cfg(test)]
 mod pin_tests {
-    use super::{Pin, pin_owns};
+    use super::{Pin, pin_owns, pin_target};
 
     fn pin(name: &str, target: &str, exe: Option<&str>) -> Pin {
         Pin { target: target.into(), name: name.into(), icon_key: target.into(), exe: exe.map(Into::into) }
+    }
+
+    #[test]
+    fn packaged_pins_launch_by_stable_id_after_updates() {
+        let old = r"C:\Program Files\WindowsApps\Claude_1.0.0.0_x64__abc\app\claude.exe";
+        let stable = r"shell:AppsFolder\Claude_abc!Claude";
+        assert_eq!(pin_target(old, stable), stable);
+        assert_eq!(pin_target(stable, stable), stable);
+        let shortcut = r"C:\pins\Claude.lnk";
+        assert_eq!(pin_target(shortcut, stable), shortcut);
+        assert_eq!(pin_target(old, r"shell:AppsFolder\"), old);
+        assert_eq!(pin_target(r"C:\apps\classic.exe", "classic-icon"), r"C:\apps\classic.exe");
     }
 
     #[test]
@@ -525,9 +551,7 @@ mod pin_tests {
 
 pub fn list_apps() -> Vec<AppEntry> {
     let raw = enumerate_windows();
-    let tracked = sentinel::last_external_foreground();
-    let foreground = unsafe { GetForegroundWindow() };
-    let fg_raw = if window_pid(foreground) == unsafe { GetCurrentProcessId() } { tracked } else { foreground.0 as isize };
+    let fg_raw = active_external_window();
 
     let to_window = |w: &RawWindow| AppWindow {
         hwnd: w.hwnd.0 as i64,
@@ -1072,9 +1096,19 @@ pub fn icon_data_url(key: &str) -> Option<String> {
 /// the genie snapshot starts now instead of on release.
 pub fn genie_prepare(hwnd_raw: i64) {
     let hwnd = HWND(hwnd_raw as isize as *mut core::ffi::c_void);
-    if sentinel::last_external_foreground() == hwnd.0 as isize && unsafe { !IsIconic(hwnd).as_bool() } {
+    if active_external_window() == hwnd.0 as isize && unsafe { !IsIconic(hwnd).as_bool() } {
         super::genie::prepare(hwnd);
     }
+}
+
+fn external_foreground(foreground: isize, own_window: bool, tracked: isize) -> isize {
+    if own_window { tracked } else { foreground }
+}
+
+fn active_external_window() -> isize {
+    let foreground = unsafe { GetForegroundWindow() };
+    external_foreground(foreground.0 as isize, window_pid(foreground) == unsafe { GetCurrentProcessId() },
+        sentinel::last_external_foreground())
 }
 
 /// Taskbar semantics: focused -> minimize, minimized -> restore + focus, background -> focus.
@@ -1087,7 +1121,7 @@ pub fn activate_window(hwnd_raw: i64, icon: Option<[i32; 4]>) -> Result<(), Stri
         if !IsWindowVisible(hwnd).as_bool() {
             return Err("window no longer exists".into());
         }
-        let last_external = sentinel::last_external_foreground();
+        let last_external = active_external_window();
         if IsIconic(hwnd).as_bool() {
             let _ = AllowSetForegroundWindow(ASFW_ANY);
             match icon {
@@ -1125,8 +1159,6 @@ pub fn focus(hwnd: HWND) {
             if attached { let _ = AttachThreadInput(current, foreground, false); }
         }
     }
-    // Refresh outside the keyboard hook, before another rapid Alt+Tab arrives.
-    super::win_key::refresh_foreground_access();
 }
 
 /// Launcher / pinned-app click. Order: an existing window of the same executable is restored and
@@ -1297,7 +1329,19 @@ fn surface_existing(exe: &str) -> bool {
         }
     }
     focus(window.hwnd);
-    true
+    unsafe { GetForegroundWindow() == window.hwnd && !IsIconic(window.hwnd).as_bool() }
+}
+
+#[cfg(test)]
+mod activation_tests {
+    use super::*;
+
+    #[test]
+    fn current_foreground_wins_over_a_delayed_sentinel_event() {
+        assert_eq!(external_foreground(20, false, 10), 20);
+        assert_eq!(external_foreground(30, true, 10), 10);
+        assert_eq!(external_foreground(0, false, 10), 0);
+    }
 }
 
 pub fn shell_open(target: &str, args: Option<&str>) -> Result<(), String> {

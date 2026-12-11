@@ -16,7 +16,7 @@ use i18n::{Lang, Text, tr};
 use storage::db::Db;
 use storage::settings::Settings;
 use win32::sentinel::{self, SentinelEvent};
-use win32::taskbar::{self, TaskbarMode};
+use win32::taskbar;
 use win32::window_manager;
 
 pub use win32::guardian::GUARDIAN_FLAG;
@@ -133,6 +133,12 @@ pub fn run() {
     };
 
     win32::install_crash_guards();
+    // At sign-in Explorer may not have created its taskbar yet. Do not capture a bogus
+    // AppBar state or initialize overlays against an unfinished desktop.
+    if !win32::taskbar::wait_for_shell(std::time::Duration::from_secs(60)) {
+        win32::exit_log("startup: Windows shell not ready after 60 seconds");
+        return;
+    }
     taskbar::init();
     win32::guardian::spawn();
 
@@ -297,6 +303,11 @@ pub fn run() {
         ])
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
+                if window.label() == "clipboard" {
+                    api.prevent_close();
+                    let _ = window_manager::close_modal(window.app_handle(), "clipboard");
+                    return;
+                }
                 // Picker / settings are created on demand and simply close (their webview is
                 // destroyed with them). Closing the dock or toast overlay (Alt+F4, `taskkill`)
                 // quits, restoring the taskbar first.
@@ -319,8 +330,6 @@ pub fn run() {
             let handle = app.handle().clone();
             let settings = handle.state::<AppState>().settings.read().clone();
 
-            taskbar::apply(TaskbarMode::parse(&settings.taskbar_mode));
-
             window_manager::layout_windows(&handle);
             // The toast window is created by the first toast (`window_manager::push_toast`).
             if let Some(window) = handle.get_webview_window("dock") {
@@ -328,12 +337,16 @@ pub fn run() {
                 window_manager::prepare_overlay(&window);
                 win32::win_key::sync_from_settings(&handle);
             }
-            // Fallback: never leave the user without a dock if the frontend fails to report.
+            // A failed renderer must leave the native taskbar available, never expose a blank overlay.
             let ready_handle = handle.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(30));
                 let h = ready_handle.clone();
-                let _ = ready_handle.run_on_main_thread(move || window_manager::mark_overlay_ready(&h, "dock"));
+                let _ = ready_handle.run_on_main_thread(move || {
+                    if !window_manager::overlay_is_ready("dock") {
+                        restore_and_quit(&h, "startup: dock did not paint within 30 seconds");
+                    }
+                });
             });
 
             let sentinel_handle = handle.clone();
@@ -354,7 +367,6 @@ pub fn run() {
                     let _ = sentinel_handle.emit("brightness:changed", percent);
                 }
                 SentinelEvent::ForegroundChanged(hwnd) => {
-                    win32::win_key::refresh_foreground_access();
                     // Alt+Tab / Win key out of a fullscreen game: re-evaluate the dock right now.
                     window_manager::notify_foreground_changed();
                     let _ = window_manager::emit_to_docks(&sentinel_handle, "apps:foreground", hwnd as i64);

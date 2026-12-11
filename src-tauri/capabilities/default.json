@@ -11,7 +11,8 @@
     "setup",
     "mini-player",
     "switcher",
-    "center"
+    "center",
+    "clipboard"
   ],
   "permissions": [
     "core:default",
