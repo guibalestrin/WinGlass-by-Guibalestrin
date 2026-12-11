@@ -23,7 +23,7 @@ Os vídeos foram feitos com [HyperFrames](https://hyperframes.heygen.com). Os ar
 
 ## Download e instalação
 
-1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.3_x64-setup.exe`** (o instalador, em Assets).
+1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.4_x64-setup.exe`** (o instalador, em Assets).
 2. Execute o arquivo e siga o instalador. Ele é em português ou inglês.
 3. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em *Mais informações › Executar assim mesmo*. Isso acontece porque o instalador não tem assinatura digital. Só faça isso se você baixou o arquivo daqui.
 4. Para voltar a barra do Windows a qualquer momento: **Ctrl + Alt + Shift + R**.
@@ -37,7 +37,7 @@ Quer conferir se o arquivo não foi alterado? Veja a seção [Verify the downloa
 
 ## Verify the download
 
-The installer is shared with its SHA-256 hash (`SHA256.txt`). To compare:
+The installers are shared with their SHA-256 hashes (`SHA256SUMS.txt`). To compare:
 
 ```powershell
 Get-FileHash .\WinGlass_*_x64-setup.exe -Algorithm SHA256
@@ -101,7 +101,7 @@ Settings now labels its calendar section **Google Calendar**. Paste the account'
 
 ## Antivirus transparency
 
-An unsigned NSIS installer is sometimes flagged by one or two antivirus heuristics (false positive). These are the sensitive system APIs WinGlass uses, and why:
+Antivirus heuristics can flag the unsigned NSIS installer. The Defender detections documented above remain unresolved. These are the sensitive system APIs WinGlass uses, and why:
 
 | API | Why | When |
 |---|---|---|
@@ -109,7 +109,7 @@ An unsigned NSIS installer is sometimes flagged by one or two antivirus heuristi
 | `SetWinEventHook` (out of process) | Know which window comes to the foreground, to hide the dock in front of a fullscreen game. | Always |
 | `SetWindowsHookEx(WH_MOUSE_LL)`, read-only | Spot a click on a window's Minimize button for the window animation. | Only when window animations are on |
 | `SendInput` | Ctrl+V to paste a clipboard item back, media keys, Windows key. | On a user click |
-| `AddClipboardFormatListener` | Clipboard history. Copies from password managers are ignored. | Only with the Clipboard widget |
+| `AddClipboardFormatListener` | Clipboard history. Copies from password managers are ignored. | While WinGlass is running |
 | Registry `NotifyIconSettings` / `TrayNotify\IconStreams` | List the hidden notification-area icons. | When the ^ chevron opens |
 | SetupAPI, `DeviceIoControl` (disk number), `CM_Request_Device_EjectW` | List USB sticks and drives, "Safely remove hardware". Nothing is forced: a drive in use is refused. | Only with the Eject USB widget |
 
@@ -117,4 +117,4 @@ WinGlass never reads or writes another process's memory, injects no code and cre
 
 ## Releases
 
-This edition is built locally and its installer is not code-signed. Share it together with its SHA-256 hash. It does not update itself. WinGlass collects no personal data.
+This edition publishes unsigned Windows installers with their SHA-256 hashes on GitHub Releases. It does not update itself. WinGlass collects no personal data.

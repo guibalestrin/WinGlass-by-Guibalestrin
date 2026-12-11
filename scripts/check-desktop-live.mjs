@@ -73,8 +73,11 @@ try {
     await dock.invoke('update_settings', { settings: { ...settings, ...values } });
     await sleep(300);
   };
+  const freshSettings = await dock.invoke('get_settings');
+  if (!freshSettings.hasCompletedSetup) await until(async () => (await targets()).some(t => t.url.includes('window=setup')));
   await patch({ hasCompletedSetup: true, hideOnFullscreen: true, autoHideDock: false, gameMode: false });
-  if ((await targets()).some(t => t.url.includes('window=setup'))) await dock.invoke('close_window', { label: 'setup' });
+  await dock.invoke('close_window', { label: 'setup' });
+  await until(async () => !(await targets()).some(t => t.url.includes('window=setup')));
 
   await check('Clipboard panel animation, warm reuse and idle memory release', async () => {
     const coldStart = performance.now();
@@ -131,9 +134,8 @@ try {
   });
 
   await check('Fresh profile and hidden native taskbars', async () => {
-    const settings = await dock.invoke('get_settings');
-    assert.equal(settings.language, 'pt');
-    assert.equal(settings.taskbarMode, 'completely_hidden');
+    assert.equal(freshSettings.language, 'pt');
+    assert.equal(freshSettings.taskbarMode, 'completely_hidden');
     assert.equal(taskbar().visible, false);
     assert(existsSync(stateFile));
   });
@@ -175,6 +177,7 @@ try {
     }
   });
   await check('Right-clicking popup icons and Ctrl+P cannot open printing', async () => {
+    const before = await dock.invoke('get_settings');
     await until(() => dock.evaluate("!!document.querySelector('[data-testid=volume-widget]')"));
     await dock.evaluate("document.querySelector('[data-testid=volume-widget]').click()");
     await until(() => dock.evaluate("!!document.querySelector('[data-testid=volume-popover]')"));
@@ -192,7 +195,7 @@ try {
     await dock.send('Input.dispatchKeyEvent', {type:'rawKeyDown',modifiers:2,key:'p',code:'KeyP',windowsVirtualKeyCode:80});
     await dock.send('Input.dispatchKeyEvent', {type:'keyUp',modifiers:2,key:'p',code:'KeyP',windowsVirtualKeyCode:80});
     assert.equal(await dock.evaluate('window.__printKeyPrevented'), true);
-    assert.equal((await dock.invoke('get_settings')).language, 'pt', 'IPC must still answer after right-click/printing shortcut');
+    assert.equal((await dock.invoke('get_settings')).schema, before.schema, 'IPC must still answer after right-click/printing shortcut');
     await dock.send('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
     await dock.send('Input.dispatchKeyEvent', {type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
     await until(() => dock.evaluate("!document.querySelector('[data-testid=volume-popover]')"));
@@ -260,7 +263,10 @@ try {
         await fixtureCall({ action: 'focus' });
         const away = await dock.evaluate('({x:Math.round(screen.width*devicePixelRatio/2),y:Math.round(screen.height*devicePixelRatio/2)})');
         await fixtureCall({ action: 'move', ...away });
-        await until(() => dock.evaluate("document.documentElement.dataset.hidden === 'true'"));
+        await until(() => dock.evaluate("document.documentElement.dataset.hidden === 'true'")).catch(async (error) => {
+          const state = await dock.evaluate("({hidden: document.documentElement.dataset.hidden, active: document.activeElement?.tagName, focus: document.hasFocus()})");
+          throw new Error(`${position}/${size} did not auto-hide: ${JSON.stringify(state)}`, { cause: error });
+        });
         await dock.evaluate(`(() => {
           window.__popupSamples=[];
           const until=performance.now()+1800;
@@ -327,7 +333,14 @@ try {
   });
   await check('Actual dock clicks minimize and restore repeatedly', async () => {
     await patch({ autoHideDock: false });
-    await dock.evaluate(`window.__activationCalls=[]; const originalInvoke=window.__TAURI_INTERNALS__.invoke.bind(window.__TAURI_INTERNALS__); window.__TAURI_INTERNALS__.invoke=(command,args,...rest)=>{ if(command==='activate_window') window.__activationCalls.push(args); return originalInvoke(command,args,...rest); };`);
+    await dock.evaluate(`{
+      window.__activationCalls = [];
+      const fetch = window.fetch;
+      window.fetch = (url, options) => {
+        if (String(url).endsWith('/activate_window')) window.__activationCalls.push(JSON.parse(options.body));
+        return fetch(url, options);
+      };
+    }`);
     await dock.evaluate("window.__probeClicks=[]; document.addEventListener('click', e => window.__probeClicks.push({app:e.target.closest('[data-app-id]')?.dataset.appId,tag:e.target.tagName}),true)");
     for (const animate of [false, true]) {
       await patch({ macosWindowAnimation: animate });
@@ -351,6 +364,97 @@ try {
       }
     }
     return { cycles: 8, animation: 'off/on' };
+  });
+  await check('App icons reorder only during deliberate drags', async () => {
+    const entry = await until(async () => (await dock.invoke('list_apps')).find(a => a.windows.some(w => w.hwnd === native.hwnd)));
+    const target = entry.id;
+    const settings = await dock.invoke('get_settings');
+    let origin;
+    const move = ({ x, y }) => fixtureCall({ action: 'move', x: Math.round(origin.x + x * origin.scale), y: Math.round(origin.y + y * origin.scale) });
+    const order = async () => (await dock.invoke('get_settings')).appOrder;
+    const transforms = () => dock.evaluate("[...document.querySelectorAll('[data-app-id]')].map(el => el.style.translate).filter(Boolean)");
+    try {
+      await patch({ appOrder: [target], hideOnFullscreen: false, autoHideDock: false, position: 'bottom', macosWindowAnimation: false });
+      assert.equal((await fixtureCall({ action: 'focus' })).foreground, native.hwnd);
+      origin = await dock.evaluate(`(async () => {
+        const invoke = window.__TAURI_INTERNALS__.invoke;
+        const position = await invoke('plugin:window|inner_position', {label:'dock'});
+        const size = await invoke('plugin:window|inner_size', {label:'dock'});
+        return { ...position, scale: size.width / innerWidth };
+      })()`);
+      await dock.evaluate(`{
+        window.__appPointerEvents = [];
+        const trace = ({ type, buttons, clientX, screenX, target }) => {
+          if (type !== 'pointermove' || buttons & 1) window.__appPointerEvents.push({ type, clientX, screenX, id: target.closest?.('[data-app-id]')?.dataset.appId });
+        };
+        const events = ['pointerdown', 'pointermove', 'pointerup', 'click'];
+        for (const event of events) document.addEventListener(event, trace, true);
+        window.__restoreAppPointerProbe = () => {
+          for (const event of events) document.removeEventListener(event, trace, true);
+        };
+      }`);
+      const [first, second] = await until(() => dock.evaluate(`(() => {
+        const buttons = [...document.querySelectorAll('[data-app-id]')];
+        if (buttons.length < 2 || buttons[0].dataset.appId !== ${JSON.stringify(target)}) return null;
+        buttons[0].scrollIntoView({block:'nearest', inline:'nearest'});
+        return buttons.slice(0, 2).map(el => {
+          const r = el.getBoundingClientRect();
+          return { id: el.dataset.appId, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        });
+      })()`));
+      const { x, y } = first;
+      const nearby = { x: x + 9, y };
+      const next = { x: second.x, y: second.y };
+      const across = { x: next.x + 4 * Math.sign(next.x - x), y: next.y };
+      const away = { x, y: y - 80 };
+
+      await move({ x, y });
+      await fixtureCall({ action: 'press' });
+      await move(nearby);
+      assert.deepEqual(await transforms(), [], `Click jitter must leave the strip stationary. Pointer events: ${JSON.stringify(await dock.evaluate('window.__appPointerEvents'))}`);
+      await fixtureCall({ action: 'release' });
+      await until(async () => (await fixtureCall({ action: 'state' })).iconic).catch(async () => {
+        assert.fail(`The click did not minimize the fixture. Pointer events: ${JSON.stringify(await dock.evaluate('window.__appPointerEvents'))}`);
+      });
+      assert.deepEqual(await order(), [target]);
+      await clickApp(target);
+      await until(async () => {
+        const state = await fixtureCall({ action: 'state' });
+        return !state.iconic && state.foreground === native.hwnd;
+      });
+
+      await move({ x, y });
+      await fixtureCall({ action: 'press' });
+      await move(away);
+      await fixtureCall({ action: 'release' });
+      await move(across);
+      assert.deepEqual(await transforms(), [], 'Hover after release outside must not start a drag');
+      assert.deepEqual(await order(), [target]);
+
+      const startDrag = async () => {
+        await move({ x, y });
+        await fixtureCall({ action: 'press' });
+        await move({ x: x + 14 * Math.sign(next.x - x), y });
+        await move(across);
+        await until(async () => (await transforms()).length > 0);
+      };
+      await startDrag();
+      await dock.evaluate("window.dispatchEvent(new Event('blur'))");
+      await fixtureCall({ action: 'release' });
+      await until(async () => (await transforms()).length === 0);
+      assert.deepEqual(await order(), [target], 'Lost focus must cancel the reorder');
+
+      await startDrag();
+      await fixtureCall({ action: 'release' });
+      await until(async () => (await order()).slice(0, 2).join('|') === [second.id, target].join('|'));
+      assert.equal((await fixtureCall({ action: 'state' })).iconic, false, 'Dragging must not minimize the app');
+    } finally {
+      await fixtureCall({ action: 'release' });
+      await dock.evaluate('window.__restoreAppPointerProbe?.()');
+      const { appOrder, hideOnFullscreen, position, autoHideDock, macosWindowAnimation } = settings;
+      await patch({ appOrder, hideOnFullscreen, position, autoHideDock, macosWindowAnimation });
+    }
+    return { clickJitterPx: 9, releaseOutside: true, blur: true, deliberateDrop: true };
   });
   await check('Lone Windows key wakes and focuses Search from fullscreen', async () => {
     await patch({ autoHideDock: true });

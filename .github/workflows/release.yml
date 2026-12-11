@@ -22,5 +22,26 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: WinGlass ${{ github.ref_name }}
-          releaseDraft: false
+          releaseDraft: true
           includeUpdaterJson: false
+      - name: Upload installer checksums and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $bundle = 'src-tauri/target/release/bundle'
+          $installers = @(
+            "$bundle/nsis/WinGlass_${version}_x64-setup.exe"
+            "$bundle/msi/WinGlass_${version}_x64_en-US.msi"
+          )
+          $hashes = foreach ($installer in $installers) {
+            $hash = Get-FileHash -LiteralPath $installer -Algorithm SHA256
+            "$($hash.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($installer))"
+          }
+          Set-Content -LiteralPath SHA256SUMS.txt -Value $hashes -Encoding ascii
+          gh release upload $env:RELEASE_TAG SHA256SUMS.txt --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $env:RELEASE_TAG --draft=false --latest
+          exit $LASTEXITCODE

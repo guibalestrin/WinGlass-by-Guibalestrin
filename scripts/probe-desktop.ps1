@@ -78,6 +78,7 @@ $form.Text = 'WinGlass activation regression fixture'
 $form.Width = 650
 $form.Height = 400
 $form.StartPosition = 'CenterScreen'
+$heldLeft = $false
 try {
   $form.Show()
   # A hidden console launch sets STARTUPINFO's first-show override; show the fixture explicitly.
@@ -115,6 +116,11 @@ try {
         Pump 150
       }
       'move' { [void][DesktopProbe]::SetCursorPos($request.x, $request.y); Pump 80 }
+      'press' { $heldLeft = $true; [DesktopProbe]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Pump 50 }
+      'release' {
+        if ($heldLeft) { [DesktopProbe]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); $heldLeft = $false }
+        Pump 80
+      }
       'key' { [DesktopProbe]::Tap([byte]$request.key); Pump 120 }
       'chord' {
         $beforePanels = [DesktopProbe]::ShellPanels()
@@ -154,6 +160,7 @@ try {
     $lineTask = [Console]::In.ReadLineAsync()
   }
 } finally {
+  if ($heldLeft) { [DesktopProbe]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
   $form.Close()
   $form.Dispose()
   [void][DesktopProbe]::SetCursorPos($cursor.X, $cursor.Y)

@@ -854,9 +854,13 @@ fn hit_test_tick() -> bool {
         // The move that brought the cursor in went to the window below (we were still click-through).
         // Re-post the cursor where it is so the webview gets a pointermove even if the mouse stops now;
         // otherwise the hovered icon only magnifies after the next physical move.
-        if interactive {
+        if interactive && !any_mouse_button_down() {
             unsafe {
-                let _ = SetCursorPos(cursor.x, cursor.y);
+                // The cursor may have moved while the window style was being updated.
+                let mut current = POINT::default();
+                if GetCursorPos(&mut current).is_ok() && current.x == cursor.x && current.y == cursor.y {
+                    let _ = SetCursorPos(current.x, current.y);
+                }
             }
         }
     }

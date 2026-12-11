@@ -103,13 +103,17 @@ function toScreen(r: DOMRect, origin: { x: number; y: number; scale: number }): 
 /** Mixer sessions, re-read at most every 2 s while the wheel turns (shared by every icon). */
 let audioSessions: { list: AppAudio[]; at: number } = { list: [], at: 0 };
 
-/** Pointer handlers the strip gives each icon for drag-to-move. */
-interface DragHandlers {
-  onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>, id: string) => void;
-  onPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) => void;
-  onPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => void;
-  /** True once, right after a drag ended: the click that follows is not a launch. */
-  consumeClick: () => boolean;
+const APP_DRAG_DISTANCE = 12;
+
+type AppDrag = { from: number; to: number; dx: number; rects: DOMRect[]; ids: string[]; rtl: boolean };
+
+function appDropIndex(drag: AppDrag, dx: number): number {
+  const source = drag.rects[drag.from];
+  const center = source.left + source.width / 2 + dx;
+  return drag.rects.reduce((n, rect, i) => {
+    const middle = rect.left + rect.width / 2;
+    return n + (i !== drag.from && (drag.rtl ? middle > center : middle < center) ? 1 : 0);
+  }, 0);
 }
 
 /** First hover waits this long; moving to an adjacent running app while a card is open is instant. */
@@ -127,11 +131,12 @@ function AppButton(props: {
   dropTarget: boolean;
   /** Bumped each time files are dropped on this icon. */
   dropCount: number;
-  drag: DragHandlers;
+  onPress: (e: ReactPointerEvent<HTMLButtonElement>, id: string) => void;
+  consumeDragClick: (id: string) => boolean;
   /** `translate` while an icon is dragged (this one follows the pointer, neighbours make room). */
   dragStyle?: React.CSSProperties;
 }) {
-  const { app, onError, onHoverStart, onHoverEnd, onDismissPreview, onChanged, dropTarget, dropCount, drag, dragStyle } = props;
+  const { app, onError, onHoverStart, onHoverEnd, onDismissPreview, onChanged, dropTarget, dropCount, onPress, consumeDragClick, dragStyle } = props;
   const { t } = useI18n();
   const icon = useIcon(app.iconKey);
   const [menu, setMenu] = useState(false);
@@ -176,10 +181,10 @@ function AppButton(props: {
     const origin = await screenOrigin().catch(() => null);
     return el && origin ? toScreen(el.getBoundingClientRect(), origin) : undefined;
   };
-  const activate = (hwnd: number) =>
-    void iconRect()
-      .then((rect) => ipc.activateWindow(hwnd, getHub().settings?.macosWindowAnimation === false ? undefined : rect))
-      .catch((e) => onError(errorMessage(e)));
+  const activate = (hwnd: number) => {
+    const rect = getHub().settings?.macosWindowAnimation === false ? Promise.resolve(undefined) : iconRect();
+    void rect.then((target) => ipc.activateWindow(hwnd, target)).catch((e) => onError(errorMessage(e)));
+  };
 
   // The click minimizes when this window is in front: its genie snapshot starts on the press.
   const press = () => {
@@ -215,8 +220,8 @@ function AppButton(props: {
   };
   const closeAll = () => app.windows.forEach((w) => ipc.closeAppWindow(w.hwnd).catch((e) => onError(errorMessage(e))));
 
-  const click = () => {
-    if (drag.consumeClick()) return;
+  const click = (event: React.MouseEvent) => {
+    if (event.detail > 0 && consumeDragClick(app.id)) return;
     onDismissPreview();
     if (!running) return launch();
     if (app.windows.length === 1) return activate(app.windows[0].hwnd);
@@ -270,14 +275,10 @@ function AppButton(props: {
         style={{ width: "calc(var(--lb-icon) + 12px)", ...dragStyle }}
         title={app.windows.length === 1 ? app.windows[0].title : app.name}
         onPointerDown={(e) => {
-          if (e.button !== 0) return;
+          if (!e.isPrimary || e.button !== 0) return;
           press();
-          drag.onPointerDown(e, app.id);
+          onPress(e, app.id);
         }}
-        onPointerMove={drag.onPointerMove}
-        onPointerUp={drag.onPointerUp}
-        onPointerCancel={drag.onPointerUp}
-        onLostPointerCapture={drag.onPointerUp}
         onWheel={(e) => void onWheel(e)}
         // No autoscroll cursor on the middle button.
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
@@ -405,90 +406,89 @@ export function PinnedRunningApps({ preview: previewProp }: WidgetProps) {
   const ordered = orderApps(apps, settings?.appOrder ?? []);
   const shown = preview ? ordered : orderApps(ordered, [], settings?.appsMax ?? 0);
 
-  // Drag one icon sideways to a new slot. Slots are walked by screen `left` (the strip is mirrored in RTL).
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  const [drag, setDrag] = useState<{ id: string; from: number; to: number; dx: number; rects: DOMRect[] } | null>(null);
-  const dragRef = useRef(drag);
-  dragRef.current = drag;
-  const press = useRef<{ x: number; y: number; id: string; started: boolean; release: (() => void) | null } | null>(null);
-  useEffect(() => {
-    const cancel = () => {
-      const p = press.current;
-      press.current = null;
-      p?.release?.();
-      setDrag(null);
-    };
-    window.addEventListener("blur", cancel);
-    return () => {
-      window.removeEventListener("blur", cancel);
-      cancel();
-    };
+  // Keep the live gesture in a ref so a move and release in one frame use the same state.
+  const [drag, setDrag] = useState<AppDrag | null>(null);
+  const gesture = useRef<{
+    id: string; screenX: number; screenY: number; pointerId: number; button: HTMLButtonElement;
+    active?: { drag: AppDrag; release: () => void };
+  } | null>(null);
+  const cancelGesture = useCallback(() => {
+    const current = gesture.current;
+    gesture.current = null;
+    if (!current?.active) return;
+    current.active.release();
+    if (current.button.hasPointerCapture(current.pointerId)) current.button.releasePointerCapture(current.pointerId);
+    setDrag(null);
   }, []);
-  const swallowClick = useRef(false);
+  useEffect(() => {
+    window.addEventListener("blur", cancelGesture);
+    window.addEventListener("pagehide", cancelGesture);
+    return () => {
+      window.removeEventListener("blur", cancelGesture);
+      window.removeEventListener("pagehide", cancelGesture);
+      cancelGesture();
+    };
+  }, [cancelGesture, vertical, preview]);
+  const dragClick = useRef<string | null>(null);
   const shownIds = shown.map((a) => a.id);
-  const handlers: DragHandlers = {
-    onPointerDown: (e, id) => {
-      if (preview || vertical) return;
-      press.current = { x: e.clientX, y: e.clientY, id, started: false, release: null };
-    },
-    onPointerMove: (e) => {
-      const p = press.current;
-      if (!p) return;
-      const dx = e.clientX - p.x;
-      if (!p.started) {
-        if (Math.abs(dx) <= 6 || Math.abs(dx) <= Math.abs(e.clientY - p.y) * 1.2) return;
-        const from = shownIds.indexOf(p.id);
-        const buttons = [...(stripRef.current?.querySelectorAll<HTMLElement>(":scope > [data-app-id]") ?? [])];
-        if (from < 0 || buttons.length !== shownIds.length) return void (press.current = null);
-        // The dock's own drag (pointer capture on the pill) must not see this one.
-        e.stopPropagation();
-        p.started = true;
-        p.release = pushCapture();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        dismissPreview();
-        setDrag({ id: p.id, from, to: from, dx, rects: buttons.map((b) => b.getBoundingClientRect()) });
-        return;
-      }
-      e.stopPropagation();
-      setDrag((d) => {
-        if (!d) return d;
-        const center = d.rects[d.from].left + d.rects[d.from].width / 2 + dx;
-        const rtl = isRtl();
-        const to = d.rects.reduce((n, r, i) => n + (i !== d.from && (rtl ? r.left + r.width / 2 > center : r.left + r.width / 2 < center) ? 1 : 0), 0);
-        return { ...d, dx, to };
-      });
-    },
-    onPointerUp: (event) => {
-      const p = press.current;
-      press.current = null;
-      if (!p?.started) return;
-      p.release?.();
-      if (event.type !== "pointerup") {
-        setDrag(null);
-        return;
-      }
-      swallowClick.current = true;
-      window.setTimeout(() => (swallowClick.current = false), 400);
-      const d = dragRef.current;
-      setDrag(null);
-      if (!d || d.from === d.to) return;
-      // Visible icons are the first ones of the full order, so their indices match.
-      const appOrder = moveId(ordered.map((a) => a.id), d.from, d.to);
-      void patchSettings((x) => ({ ...x, appOrder })).catch((err) => setError(errorMessage(err)));
-    },
-    consumeClick: () => {
-      const was = swallowClick.current;
-      swallowClick.current = false;
-      return was;
-    },
+  const beginGesture = (e: ReactPointerEvent<HTMLButtonElement>, id: string) => {
+    dragClick.current = null;
+    if (preview || vertical) return;
+    cancelGesture();
+    // The native dock can resize or move under a stationary cursor during a press.
+    gesture.current = { id, screenX: e.screenX, screenY: e.screenY, pointerId: e.pointerId, button: e.currentTarget };
   };
+  const moveGesture = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const current = gesture.current;
+    if (!current || current.pointerId !== e.pointerId) return;
+    if (!(e.buttons & 1)) return cancelGesture();
+    const dx = e.screenX - current.screenX;
+    if (!current.active) {
+      if (Math.abs(dx) < APP_DRAG_DISTANCE || Math.abs(dx) <= Math.abs(e.screenY - current.screenY) * 1.2) return;
+      const from = shownIds.indexOf(current.id);
+      const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(":scope > [data-app-id]")];
+      if (buttons.length < 2 || buttons[from] !== current.button) return cancelGesture();
+      current.button.setPointerCapture(e.pointerId);
+      dragClick.current = current.id;
+      current.active = {
+        drag: { from, to: from, dx, rects: buttons.map((button) => button.getBoundingClientRect()), ids: shownIds, rtl: isRtl() },
+        release: pushCapture(),
+      };
+      dismissPreview();
+    }
+    e.stopPropagation();
+    const snapshot = current.active.drag;
+    setDrag({ ...snapshot, dx, to: appDropIndex(snapshot, dx) });
+  };
+  const finishGesture = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const current = gesture.current;
+    if (!current || current.pointerId !== e.pointerId) return;
+    const snapshot = current.active?.drag;
+    cancelGesture();
+    if (!snapshot || e.type !== "pointerup" || e.button !== 0) return;
+    const to = appDropIndex(snapshot, e.screenX - current.screenX);
+    if (snapshot.from === to || !matchesShown(snapshot)) return;
+    const appOrder = moveId(ordered.map((app) => app.id), snapshot.from, to);
+    void patchSettings((x) => ({ ...x, appOrder })).catch((err) => setError(errorMessage(err)));
+  };
+  const consumeDragClick = (id: string) => {
+    if (dragClick.current !== id) return false;
+    dragClick.current = null;
+    return true;
+  };
+  const matchesShown = (d: AppDrag) => d.ids.length === shownIds.length && d.ids.every((id, index) => id === shownIds[index]);
+  const displayDrag = drag && matchesShown(drag) ? drag : null;
+  useEffect(() => {
+    if (drag && !displayDrag) cancelGesture();
+  }, [cancelGesture, displayDrag, drag]);
   const dragStyle = (index: number, id: string): React.CSSProperties | undefined => {
-    if (!drag) return undefined;
-    if (id === drag.id) return { translate: `${drag.dx}px 0`, zIndex: 10, transition: "none" };
-    const shift = (drag.rects[drag.from].width + 2) * (isRtl() ? -1 : 1);
+    if (!displayDrag) return undefined;
+    const { from, to, dx, rects, ids, rtl } = displayDrag;
+    if (id === ids[from]) return { translate: `${dx}px 0`, zIndex: 10, transition: "none" };
+    const shift = (rects[from].width + 2) * (rtl ? -1 : 1);
     let offset = 0;
-    if (drag.from < drag.to && index > drag.from && index <= drag.to) offset = -shift;
-    if (drag.from > drag.to && index >= drag.to && index < drag.from) offset = shift;
+    if (from < to && index > from && index <= to) offset = -shift;
+    if (from > to && index >= to && index < from) offset = shift;
     return { translate: `${offset}px 0`, transition: "translate 220ms cubic-bezier(0.2, 0.9, 0.3, 1.15)" };
   };
 
@@ -575,9 +575,19 @@ export function PinnedRunningApps({ preview: previewProp }: WidgetProps) {
 
   return (
     <div className={`flex shrink-0 items-center ${vertical ? "w-full flex-col" : "h-full"}`} title={error ?? undefined}>
-      <div ref={stripRef} data-mag-group="apps" className={`flex items-center gap-[2px] ${vertical ? "w-full flex-col" : "h-full"}`}>
+      <div
+        data-mag-group="apps"
+        className={`flex items-center gap-[2px] ${vertical ? "w-full flex-col" : "h-full"}`}
+        onPointerMove={moveGesture}
+        onPointerUp={finishGesture}
+        onPointerCancel={finishGesture}
+        onLostPointerCapture={finishGesture}
+        onPointerLeave={(e) => {
+          if (gesture.current?.pointerId === e.pointerId && !gesture.current.active) cancelGesture();
+        }}
+      >
         {shown.map((app, i) => (
-          <AppButton key={app.id} app={app} onError={setError} onHoverStart={hoverStart} onHoverEnd={scheduleClose} onDismissPreview={dismissPreview} onChanged={reload} dropTarget={dropId === app.id} dropCount={drops[app.id] ?? 0} drag={handlers} dragStyle={dragStyle(i, app.id)} />
+          <AppButton key={app.id} app={app} onError={setError} onHoverStart={hoverStart} onHoverEnd={scheduleClose} onDismissPreview={dismissPreview} onChanged={reload} dropTarget={dropId === app.id} dropCount={drops[app.id] ?? 0} onPress={beginGesture} consumeDragClick={consumeDragClick} dragStyle={dragStyle(i, app.id)} />
         ))}
         {apps.length === 0 && <div className="whitespace-nowrap px-2 lb-muted">{t("apps.none")}</div>}
       </div>

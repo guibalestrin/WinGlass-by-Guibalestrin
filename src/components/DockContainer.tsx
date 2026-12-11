@@ -103,8 +103,8 @@ function edgeForScreenY(screenY: number): "top" | "bottom" {
 }
 
 interface Pending {
-  x: number;
-  y: number;
+  screenX: number;
+  screenY: number;
   pointerId: number;
   itemId: string | null;
   started: boolean;
@@ -296,23 +296,30 @@ export function DockContainer() {
   // ------------------------------------------------------------ pointer: reorder & edge snap
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || drag) return;
+    if (!e.isPrimary || e.button !== 0 || drag) return;
     const target = e.target as HTMLElement;
     if (target.closest("input, textarea, [data-no-drag]")) return;
     // An app icon moves on its own (PinnedRunningApps); a vertical pull on it still snaps the dock.
-    const itemEl = target.closest("[data-app-id]") ? null : target.closest<HTMLElement>("[data-instance]");
-    pending.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId, itemId: itemEl?.dataset.instance ?? null, started: false, release: null };
+    const appIcon = Boolean(target.closest("[data-app-id]"));
+    const itemEl = appIcon ? null : target.closest<HTMLElement>("[data-instance]");
+    pending.current = { screenX: e.screenX, screenY: e.screenY, pointerId: e.pointerId, itemId: itemEl?.dataset.instance ?? null, started: false, release: null };
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const p = pending.current;
     // A side dock is placed from Settings / the menu: no reorder or edge-snap drags there.
-    if (!p || !layout || vertical) return;
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
+    if (!p || p.pointerId !== e.pointerId || !layout || vertical) return;
+    if (!(e.buttons & 1)) {
+      pending.current = null;
+      p.release?.();
+      setDrag(null);
+      return;
+    }
+    const dx = e.screenX - p.screenX;
+    const dy = e.screenY - p.screenY;
 
     if (!p.started) {
-      const horizontal = Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 1.2;
+      const horizontal = p.itemId !== null && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy) * 1.2;
       const vertical = Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx);
       if (!horizontal && !vertical) return;
       p.started = true;
@@ -325,12 +332,8 @@ export function DockContainer() {
         const rects = layout.map((it) => itemRefs.current.get(it.instanceId)?.getBoundingClientRect() ?? new DOMRect());
         const from = layout.findIndex((it) => it.instanceId === p.itemId);
         setDrag({ kind: "reorder", id: p.itemId, from, to: from, dx, rects, settling: false });
-      } else if (vertical) {
-        setDrag({ kind: "snap", dy, screenY: e.screenY });
       } else {
-        // Horizontal drag on the pill background: nothing to reorder.
-        p.release();
-        pending.current = null;
+        setDrag({ kind: "snap", dy, screenY: e.screenY });
       }
       return;
     }
@@ -355,8 +358,9 @@ export function DockContainer() {
 
   const finishPointer = (e: ReactPointerEvent<HTMLDivElement>) => {
     const p = pending.current;
+    if (!p || p.pointerId !== e.pointerId) return;
     pending.current = null;
-    if (!p?.started) return;
+    if (!p.started) return;
     p.release?.();
     if (e.type !== "pointerup") {
       setDrag(null);
