@@ -23,10 +23,11 @@ Os vídeos foram feitos com [HyperFrames](https://hyperframes.heygen.com). Os ar
 
 ## Download e instalação
 
-1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe o arquivo **`WinGlass_1.3.4_x64-setup.exe`** (o instalador, em Assets).
-2. Execute o arquivo e siga o instalador. Ele é em português ou inglês.
-3. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em *Mais informações › Executar assim mesmo*. Isso acontece porque o instalador não tem assinatura digital. Só faça isso se você baixou o arquivo daqui.
-4. Para voltar a barra do Windows a qualquer momento: **Ctrl + Alt + Shift + R**.
+1. Vá em **[Releases](https://github.com/guibalestrin/WinGlass-by-Guibalestrin/releases/latest)** e baixe **`WinGlass_1.3.5_x64-setup.exe`** (ou o MSI, se preferir).
+2. Execute o arquivo e siga o instalador. O NSIS oferece português ou inglês e cria um atalho **WinGlass** no Menu Iniciar.
+3. Depois de instalar, pesquise por **WinGlass** no Iniciar para abrir o aplicativo.
+4. Se o Windows mostrar **"O Windows protegeu o computador"**, clique em *Mais informações › Executar assim mesmo*. Isso acontece porque o instalador não tem assinatura digital. Só faça isso se você baixou o arquivo daqui.
+5. Para voltar a barra do Windows a qualquer momento: **Ctrl + Alt + Shift + R**.
 
 Quer conferir se o arquivo não foi alterado? Veja a seção [Verify the download](#verify-the-download) abaixo.
 
