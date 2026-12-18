@@ -239,6 +239,10 @@ function AppButton(props: {
   const ctxItems: MenuItem[] = [
     { id: "open", label: running ? t("apps.newWindow") : t("apps.open"), icon: AppWindowIcon, disabled: !target, onSelect: launch },
     { id: "admin", label: t("apps.runAsAdmin"), icon: ShieldCheck, disabled: !elevatable, onSelect: () => target && ipc.launchAppAdmin(target).catch((e) => onError(errorMessage(e))) },
+    ...(running ? [{ id:"snap", label:t("tools.snap"), submenu:app.windows.map(w=>({
+      id:String(w.hwnd), label:w.title, submenu:undefined,
+      onSelect:()=>{ localStorage.setItem("winglass.snap.target",String(w.hwnd)); void ipc.openWindow("window-zones").catch(e=>onError(errorMessage(e))); },
+    })) }] : []),
     { id: "icon", label: t("icon.choose"), onSelect: () => picker.current?.click() },
     ...(custom.url ? [{ id: "reset-icon", label: t("icon.reset"), onSelect: () => void custom.change(null).catch(e => onError(errorMessage(e))) }] : []),
     { id: "location", label: t("apps.openLocation"), icon: FolderOpen, disabled: !app.exePath, onSelect: () => app.exePath && ipc.openPath(app.exePath).catch((e) => onError(errorMessage(e))) },

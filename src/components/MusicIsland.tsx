@@ -1,3 +1,5 @@
+import { IslandTools, islandPages, type IslandPage } from "./IslandTools";
+import { LiveLyrics } from "../widgets/LiveLyrics";
 import { AudioLines, ChevronDown, Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useState } from "react";
 import { useI18n } from "../i18n";
@@ -9,6 +11,8 @@ import { useTransport } from "../lib/useTransport";
 export function MusicIsland() {
   const { t, locale } = useI18n();
   const media = useMedia();
+  const [page,setPage]=useState<IslandPage>("media");
+  const [lyrics,setLyrics]=useState(()=>localStorage.getItem("winglass.lyrics")==="on");
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,7 +34,10 @@ export function MusicIsland() {
     finally { setBusy(false); }
   }
   return (
-    <section className="wg-island" data-expanded={expanded} onKeyDown={e => {
+    <section onWheel={e=>{if(!expanded&&Math.abs(e.deltaY)>1)void ipc.audioStep(e.deltaY<0?2:-2).catch(err=>setError(errorMessage(err)));}} className="wg-island" data-expanded={expanded} onKeyDown={e => {
+      if (expanded && !(e.target as Element).closest("input,textarea") && ["ArrowLeft","ArrowRight"].includes(e.key)) {
+        e.preventDefault();setPage(islandPages[(islandPages.indexOf(page)+(e.key==="ArrowLeft"?6:1))%7]);
+      }
       if (expanded && e.key === "Escape") void toggle();
     }}>
       <button className="wg-island-header" aria-expanded={expanded} onClick={() => void toggle()}
@@ -46,6 +53,8 @@ export function MusicIsland() {
         {expanded ? <ChevronDown size={15} /> : <AudioLines size={15} opacity={playing ? 1 : 0.4} />}
       </button>
       {expanded && <>
+        <nav className="wg-island-nav">{islandPages.map(p=><button key={p} aria-pressed={p===page} onClick={()=>setPage(p)}>{t(`ispage.${p}`)}</button>)}</nav>
+        {page!=="media"?<IslandTools page={page}/>:<>
         <div className="wg-island-progress" dir="ltr">
           <span>{formatClock(position / 1000)}</span>
           <input type="range" min={0} max={media.durationMs || 1} step={1} value={position}
@@ -61,6 +70,8 @@ export function MusicIsland() {
           <button disabled={!media.available} onClick={() => run("toggle")} aria-label={t(playing ? "common.pause" : "common.play")}>{playing ? <Pause /> : <Play />}</button>
           <button disabled={!media.canNext} onClick={() => run("next")} aria-label={t("common.next")}><SkipForward /></button>
         </div>
+        <button aria-pressed={lyrics} className="lb-focus text-xs text-white/70" onClick={()=>{localStorage.setItem("winglass.lyrics",lyrics?"off":"on");setLyrics(!lyrics);}}>{t("lyrics.toggle")}</button>
+        {lyrics && <LiveLyrics key={media.title+media.artist} media={media}/>}</>}
         {error && <small role="status" className="block truncate text-center text-white/75" title={error}>{error}</small>}
       </>}
     </section>

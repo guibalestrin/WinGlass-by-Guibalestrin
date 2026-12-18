@@ -326,6 +326,8 @@ pub fn modal_spec(label: &str, lang: Lang) -> Option<(f64, f64, &'static str)> {
         // The Setup Wizard's copy is English by design (it previews the language picked on slide 1).
         "setup" => Some((760.0, 640.0, "WinGlass Setup")),
         // Music tile detached from the dock (« Détacher »): dragged anywhere, position kept by the page.
+        "window-zones" => Some((520.,240.,"WinGlass • Snap")),
+        "file-look" => Some((760., 530., "WinGlass • Quick Look")),
         "music-island" => Some((192.0, 34.0, "WinGlass Island")),
         "mini-player" => Some((330.0, 60.0, "WinGlass Music")),
         "switcher" => Some((1180.0, 660.0, "WinGlass • Alt + Tab")),
@@ -418,8 +420,8 @@ pub fn size_music_island(app: &AppHandle, expanded: bool) -> Result<(), String> 
     let preferred = app.state::<AppState>().settings.read().monitor.clone();
     let monitor = pick_monitor(app, preferred.as_deref()).ok_or("monitor unavailable")?;
     let scale = monitor.scale_factor();
-    let width = ((if expanded { 336.0 } else { 192.0 }) * scale).round() as i32;
-    let height = ((if expanded { 140.0 } else { 34.0 }) * scale).round() as i32;
+    let width = ((if expanded { 410.0 } else { 192.0 }) * scale).round() as i32;
+    let height = ((if expanded { 260.0 } else { 34.0 }) * scale).round() as i32;
     let x = monitor.position().x + (monitor.size().width as i32 - width) / 2;
     let hwnd = window.hwnd().map_err(|e| e.to_string())?;
     unsafe {
