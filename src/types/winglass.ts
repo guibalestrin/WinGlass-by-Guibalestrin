@@ -116,6 +116,8 @@ export interface Settings {
   clearMode: boolean;
   /** « Ambiance Musique »: soft glow tinted by the playing track's cover art. */
   musicAmbiance: boolean;
+  musicIsland?: boolean;
+  shiftSnap?: boolean;
   /** « Effet de bulle »: the capsule swells under the cursor (every theme). */
   glassBulge: boolean;
   /** « Visible dans les captures »: liquid glass over a still desktop snapshot so the dock shows in screenshots. */

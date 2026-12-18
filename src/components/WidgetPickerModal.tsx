@@ -1,6 +1,7 @@
 // Searchable bento catalog of every widget with live miniature previews. Previews render the real
 // widget components (PreviewContext supplies sample data for providers that are not set up yet).
 
+import { DesktopGallery } from "./DesktopGallery";
 import { Check, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
@@ -86,6 +87,7 @@ function WidgetTile(props: { def: WidgetDefinition; count: number; onAdd: (span:
 export function WidgetPickerModal() {
   const i18n = useI18n();
   const { t } = i18n;
+  const [desktop,setDesktop]=useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<WidgetCategory | "All">("All");
   const [layout, setLayout] = useState<LayoutItem[]>([]);
@@ -138,7 +140,9 @@ export function WidgetPickerModal() {
           <div data-tauri-drag-region className="shrink-0 whitespace-nowrap text-[17px] font-semibold">
             {t("picker.title")}
           </div>
-          <div className="flex flex-1 items-center gap-2 rounded-full px-3 py-1.5" style={{ background: "var(--lb-card)" }}>
+          <button aria-pressed={!desktop} className="lb-icon-btn px-3" onClick={()=>setDesktop(false)}>Dock</button>
+          <button aria-pressed={desktop} className="lb-icon-btn px-3" onClick={()=>setDesktop(true)}>{t("desk.gallery")}</button>
+          {!desktop && <div className="flex flex-1 items-center gap-2 rounded-full px-3 py-1.5" style={{ background: "var(--lb-card)" }}>
             <Search size={14} className="lb-muted" />
             <input
               ref={input}
@@ -148,11 +152,12 @@ export function WidgetPickerModal() {
               placeholder={t("picker.search", { count: WIDGETS.length })}
               className="min-w-0 flex-1 border-none bg-transparent outline-none placeholder:text-[var(--lb-muted)]"
             />
-          </div>
-          <button className="lb-icon-btn h-8 w-8" onClick={() => void ipc.closeWindow("picker")} aria-label={t("common.close")}>
+          </div>}
+          <button className="lb-icon-btn ms-auto h-8 w-8" onClick={() => void ipc.closeWindow("picker")} aria-label={t("common.close")}>
             <X size={16} />
           </button>
         </div>
+        {desktop ? <DesktopGallery/> : <>
         <div className="lb-noscroll flex gap-1.5 overflow-x-auto px-5 pb-3">
           {(["All", ...CATEGORIES] as const).map((c) => (
             <button
@@ -176,6 +181,7 @@ export function WidgetPickerModal() {
           ))}
           {results.length === 0 && <div className="col-span-full py-10 text-center lb-muted">{t("picker.noMatch", { query })}</div>}
         </div>
+        </>}
       </div>
     </div>
   );

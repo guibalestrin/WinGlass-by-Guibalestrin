@@ -2,7 +2,10 @@
 // `dock` lives for the whole session; `toast` (first toast .. last fade), `picker`, `settings` and `setup` are created on demand
 // by the backend and destroyed when closed (see window_manager::open_modal).
 
-import { lazy, Suspense, useEffect } from "react";
+import { desktopCards, placeCard } from "./lib/desktopCards";
+import { useHub } from "./engine/DataHub";
+import { isExtraDock } from "./lib/ipc";
+import { lazy, useRef, Suspense, useEffect } from "react";
 import { AutomationEngine } from "./engine/AutomationEngine";
 import { startHub } from "./engine/DataHub";
 import { applyTheme } from "./engine/ThemeEngine";
@@ -14,6 +17,10 @@ import { broadcast, ipc, subscribe } from "./lib/ipc";
 
 // One chunk per window: each WebView2 renderer parses and keeps only the code it shows (the toast
 // window no longer carries Settings, the widget registry or the motion studio).
+const DesktopCardWindow = lazy(() => import("./components/DesktopWidgets").then(m => ({default:m.DesktopCardWindow})));
+const WindowZones=lazy(()=>import("./components/WindowZones").then(m=>({default:m.WindowZones})));
+const FileLook=lazy(()=>import("./components/FileLook").then(m=>({default:m.FileLook})));
+const MusicIsland = lazy(() => import("./components/MusicIsland").then(m => ({ default: m.MusicIsland })));
 const DockContainer = lazy(() => import("./components/DockContainer").then((m) => ({ default: m.DockContainer })));
 const ClipboardHistory = lazy(() => import("./components/ClipboardHistory").then((m) => ({ default: m.ClipboardHistory })));
 const NotificationCenter = lazy(() => import("./components/NotificationCenter").then((m) => ({ default: m.NotificationCenter })));
@@ -24,10 +31,14 @@ const ToastOverlay = lazy(() => import("./components/ToastOverlay").then((m) => 
 const WidgetPickerModal = lazy(() => import("./components/WidgetPickerModal").then((m) => ({ default: m.WidgetPickerModal })));
 const WindowSwitcher = lazy(() => import("./components/WindowSwitcher").then((m) => ({ default: m.WindowSwitcher })));
 
-export type WindowKind = "dock" | "toast" | "picker" | "settings" | "setup" | "mini-player" | "motion" | "switcher" | "center" | "clipboard";
+export type WindowKind = "dock" | "toast" | "picker" | "settings" | "setup" | "mini-player" | "music-island" | "desktop-card" | "file-look" | "window-zones" | "motion" | "switcher" | "center" | "clipboard";
 
 export function currentWindow(): WindowKind {
   const w = new URLSearchParams(window.location.search).get("window");
+  if (w === "window-zones") return w;
+  if (w === "file-look") return w;
+  if (w === "desktop-card") return w;
+  if (w === "music-island") return w;
   if (w === "switcher") return "switcher";
   if (w === "clipboard") return "clipboard";
   if (w === "center") return "center";
@@ -49,6 +60,32 @@ function useThemeSync(): void {
 }
 
 function DockWindow() {
+  const island = useHub(s => !!s.settings?.musicIsland && !s.fullscreenApp && !s.settings.doNotDisturb);
+  const monitor = useSettings()?.monitor;
+  useEffect(() => {
+    if (isExtraDock || monitor === undefined) return;
+    let active = true;
+    async function restore() {
+      for (const card of desktopCards()) {
+        if (!active) break;
+        await placeCard(card).catch(e => console.warn("[WinGlass] desktop widget", e));
+      }
+    }
+    void restore();
+    const off=subscribe("desktop:restore",()=>void restore());
+    return () => { active = false; off(); };
+  }, [monitor]);
+  const islandQueue = useRef(Promise.resolve());
+  useEffect(() => {
+    if (isExtraDock) return;
+    let current = true;
+    islandQueue.current = islandQueue.current.then(async () => {
+      if (!current) return;
+      if (island) await ipc.openWindow("music-island");
+      else await ipc.closeWindow("music-island");
+    }).catch(e => console.warn("[WinGlass] music island", e));
+    return () => { current = false; };
+  }, [island, monitor]);
   // First launch: the Setup Wizard opens once settings say it was never finished.
   const needsSetup = useSettings()?.hasCompletedSetup === false;
   useEffect(() => {
@@ -112,6 +149,10 @@ function WindowContent({ kind }: { kind: WindowKind }) {
           <SetupWizard />
         </PlainWindow>
       );
+    case "desktop-card": return <PlainWindow><DesktopCardWindow /></PlainWindow>;
+    case "window-zones": return <WindowZones/>;
+    case "file-look": return <FileLook/>;
+    case "music-island": return <PlainWindow><MusicIsland /></PlainWindow>;
     case "mini-player":
       return (
         <PlainWindow>

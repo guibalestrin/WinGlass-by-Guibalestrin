@@ -4,6 +4,7 @@
 // automations and advanced. With « Ambiance Musique » on, the window takes the playing cover's
 // colours like the dock does.
 
+import { useDockIcon } from "../lib/useDockIcon";
 import {
   AlertTriangle,
   ArrowDown,
@@ -11,6 +12,9 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  Gem,
+  Diamond,
+  Hexagon,
   KeyRound,
   LayoutGrid,
   LogIn,
@@ -104,6 +108,7 @@ const SETTING_INDEX: Array<{ tab: Tab; label: TranslationKey; hint?: Translation
   { tab: "appearance", label: "settings.glassStyle" },
   { tab: "appearance", label: "settings.surface" },
   { tab: "appearance", label: "settings.frost" },
+  { tab: "appearance", label: "island.setting" },
   { tab: "appearance", label: "settings.radius" },
   { tab: "appearance", label: "settings.intensity" },
   { tab: "appearance", label: "sysmenu.ambiance", hint: "settings.ambianceHintUi" },
@@ -464,6 +469,12 @@ function GeneralTab({ s }: { s: Settings }) {
 }
 
 function AppearanceTab({ s }: { s: Settings }) {
+  const start = useDockIcon("start");
+  const [iconError, setIconError] = useState("");
+  async function setStart(file: File | null) {
+    setIconError("");
+    try { await start.change(file); } catch (error) { setIconError(String(error)); }
+  }
   const { t } = useI18n();
   const glassTheme = THEMES[s.theme]?.usesGlassShader ?? false;
   const frostLevel = Math.round((s.glassFrostLevel ?? DEFAULT_FROST_LEVEL) * 100);
@@ -472,11 +483,24 @@ function AppearanceTab({ s }: { s: Settings }) {
   const activeStyle = activeGlassStyle(s);
   return (
     <Bento>
+      <Section title={t("icon.start")}>
+        <div className="flex items-center gap-3">
+          {start.url && <img src={start.url} alt="" className="h-8 w-8 object-contain" />}
+          <input aria-label={t("icon.choose")} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = "";
+            if (file) void setStart(file);
+          }} />
+          {start.url && <button onClick={() => void setStart(null)}>{t("icon.reset")}</button>}
+        </div>
+        {iconError && <span role="alert">{iconError}</span>}
+      </Section>
       <Section title={t("settings.glassStyle")} description={t("settings.glassStyleHint")}>
         <div className="flex flex-wrap gap-2 py-1" role="radiogroup" aria-label={t("settings.glassStyle")}>
           {GLASS_STYLE_ORDER.map((id) => {
             const style = GLASS_STYLES[id];
             const active = activeStyle === id;
+            const Stone = id === "amethyst" ? Gem : id === "jade" ? Hexagon : id === "topaz" ? Diamond : null;
             return (
               <button
                 key={id}
@@ -492,7 +516,7 @@ function AppearanceTab({ s }: { s: Settings }) {
                 }}
                 onClick={() => update((x) => ({ ...x, ...style }))}
               >
-                <TintDrop colors={GLASS_TINTS[style.glassTint]} size={22} />
+                {Stone ? <Stone size={22} color={GLASS_TINTS[style.glassTint][0]} /> : <TintDrop colors={GLASS_TINTS[style.glassTint]} size={22} />}
                 {t(`style.${id}`)}
               </button>
             );
@@ -572,6 +596,12 @@ function AppearanceTab({ s }: { s: Settings }) {
         </div>
       </Section>
       <Section title={t("settings.surface")} description={t("settings.surfaceDesc")}>
+        <Row label={t("tools.shift")}>
+          <Toggle label={t("tools.shift")} checked={!!s.shiftSnap} onChange={v => update(x => ({ ...x, shiftSnap:v }))}/>
+        </Row>
+        <Row label={t("island.setting")}>
+          <Toggle label={t("island.setting")} checked={!!s.musicIsland} onChange={v => update(x => ({ ...x, musicIsland: v }))} />
+        </Row>
         <Row label={t("sysmenu.ambiance")} hint={t("settings.ambianceHintUi")}>
           <Toggle label={t("sysmenu.ambiance")} checked={s.musicAmbiance} onChange={(v) => update((x) => ({ ...x, musicAmbiance: v }))} />
         </Row>

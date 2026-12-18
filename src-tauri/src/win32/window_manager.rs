@@ -150,7 +150,7 @@ pub fn edge_for_cursor(cursor_y: f64, monitor: MonitorRect) -> DockEdge {
     if cursor_y < monitor.y as f64 + monitor.height as f64 / 2.0 { DockEdge::Top } else { DockEdge::Bottom }
 }
 
-fn pick_monitor(app: &AppHandle, preferred: Option<&str>) -> Option<Monitor> {
+pub(crate) fn pick_monitor(app: &AppHandle, preferred: Option<&str>) -> Option<Monitor> {
     let monitors = app.available_monitors().unwrap_or_default();
     if let Some(name) = preferred {
         if let Some(m) = monitors.iter().find(|m| m.name().map(|n| n == name).unwrap_or(false)) {
@@ -326,6 +326,9 @@ pub fn modal_spec(label: &str, lang: Lang) -> Option<(f64, f64, &'static str)> {
         // The Setup Wizard's copy is English by design (it previews the language picked on slide 1).
         "setup" => Some((760.0, 640.0, "WinGlass Setup")),
         // Music tile detached from the dock (« Détacher »): dragged anywhere, position kept by the page.
+        "window-zones" => Some((520.,240.,"WinGlass • Snap")),
+        "file-look" => Some((760., 530., "WinGlass • Quick Look")),
+        "music-island" => Some((192.0, 34.0, "WinGlass Island")),
         "mini-player" => Some((330.0, 60.0, "WinGlass Music")),
         "switcher" => Some((1180.0, 660.0, "WinGlass • Alt + Tab")),
         // Win+A panel; its height follows the screen (`dock_right`).
@@ -347,7 +350,7 @@ pub fn modal_url(label: &str, tab: Option<&str>) -> String {
 
 /// WebView2 refuses to create a webview whose browser arguments differ from the ones its
 /// user-data folder was first opened with, so runtime-created windows reuse the dock's verbatim.
-fn shared_browser_args(app: &AppHandle) -> Option<String> {
+pub(crate) fn shared_browser_args(app: &AppHandle) -> Option<String> {
     app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone())
 }
 
@@ -412,7 +415,29 @@ fn dock_right(app: &AppHandle, window: &WebviewWindow) {
     let _ = window.set_position(PhysicalPosition::new(x, work.position.y + clear("top")));
 }
 
+pub fn size_music_island(app: &AppHandle, expanded: bool) -> Result<(), String> {
+    let window = app.get_webview_window("music-island").ok_or("island is closed")?;
+    let preferred = app.state::<AppState>().settings.read().monitor.clone();
+    let monitor = pick_monitor(app, preferred.as_deref()).ok_or("monitor unavailable")?;
+    let scale = monitor.scale_factor();
+    let width = ((if expanded { 410.0 } else { 192.0 }) * scale).round() as i32;
+    let height = ((if expanded { 260.0 } else { 34.0 }) * scale).round() as i32;
+    let x = monitor.position().x + (monitor.size().width as i32 - width) / 2;
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    unsafe {
+        SetWindowPos(hwnd, Some(HWND_TOPMOST), x, monitor.position().y, width, height, SWP_NOACTIVATE)
+            .map_err(|e| e.to_string())?;
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
+    Ok(())
+}
+
 fn center_and_show(app: &AppHandle, window: &WebviewWindow) {
+    if window.label() == "music-island" {
+        let expanded = window.inner_size().is_ok_and(|s| s.height as f64 / window.scale_factor().unwrap_or(1.0) > 70.0);
+        let _ = size_music_island(app, expanded);
+        return;
+    }
     if matches!(window.label(), "center" | "clipboard") {
         dock_right(app, window);
         let _ = window.show();
@@ -509,10 +534,13 @@ fn build_modal(app: &AppHandle, label: &str, tab: Option<&str>, width: f64, heig
         .always_on_top(true)
         .skip_taskbar(true)
         .shadow(false)
-        .resizable(false)
+        .resizable(label == "mini-player")
         .maximizable(false)
         .minimizable(!matches!(label, "switcher" | "settings"))
         .visible(false);
+    if label == "mini-player" {
+        builder = builder.min_inner_size(330.0, 60.0);
+    }
     if let Some(args) = shared_browser_args(app) {
         builder = builder.additional_browser_args(&args);
     }

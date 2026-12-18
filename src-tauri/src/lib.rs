@@ -1,4 +1,6 @@
 mod commands;
+mod desktop_cards;
+mod workspace_tools;
 mod graphics;
 mod i18n;
 mod lru;
@@ -190,6 +192,11 @@ pub fn run() {
             commands::set_taskbar_mode,
             commands::restore_taskbar_and_quit,
             commands::open_window,
+            workspace_tools::preview_file,
+            workspace_tools::snap_app_window,
+            desktop_cards::desktop_card,
+            desktop_cards::desktop_quote,
+            commands::size_music_island,
             commands::close_window,
             commands::push_toast,
             commands::notification_history,
@@ -221,6 +228,7 @@ pub fn run() {
             commands::audio_step,
             commands::audio_set_mute,
             commands::audio_set_device,
+            commands::output_peak,
             commands::get_audio_sessions,
             commands::set_app_volume,
             commands::set_app_mute,
@@ -359,7 +367,19 @@ pub fn run() {
                     win32::game_mode::restore_for_exit();
                 }
                 SentinelEvent::CloseRequested => restore_and_quit(&sentinel_handle, "WM_CLOSE on the sentinel (graceful taskkill)"),
-                SentinelEvent::TaskbarRecreated => taskbar::reapply(),
+                SentinelEvent::TaskbarRecreated => {
+                    taskbar::reapply();
+                    let _ = sentinel_handle.emit_to("dock","desktop:restore",());
+                }
+                SentinelEvent::SnapDrop(hwnd) => {
+                    if sentinel_handle.state::<AppState>().settings.read().shift_snap {
+                        if let Some(zone) = workspace_tools::drop_zone(hwnd) {
+                            tauri::async_runtime::spawn(async move {
+                                let _ = workspace_tools::snap_app_window(hwnd as i64,zone.to_string()).await;
+                            });
+                        }
+                    }
+                }
                 SentinelEvent::DevicesChanged => {
                     let _ = window_manager::emit_to_docks(&sentinel_handle, "usb:changed", ());
                 }

@@ -8,6 +8,7 @@
 // order), then unpinned apps in launch order (backend `LAUNCH_ORDER`); focus only moves the indicator.
 // Drag an icon sideways to move it (`appOrder` in settings, RTL-aware); `appsMax` caps how many are shown.
 
+import { useDockIcon } from "../lib/useDockIcon";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AppWindow as AppWindowIcon, Clock, FolderOpen, Pin, PinOff, ShieldCheck, VolumeX, X } from "lucide-react";
@@ -138,7 +139,10 @@ function AppButton(props: {
 }) {
   const { app, onError, onHoverStart, onHoverEnd, onDismissPreview, onChanged, dropTarget, dropCount, onPress, consumeDragClick, dragStyle } = props;
   const { t } = useI18n();
-  const icon = useIcon(app.iconKey);
+  const nativeIcon = useIcon(app.iconKey);
+  const custom = useDockIcon("app." + (app.exePath || app.id).toLowerCase());
+  const icon = custom.url ?? nativeIcon;
+  const picker = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState(false);
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
   const [recent, setRecent] = useState<RecentItem[]>([]);
@@ -235,6 +239,12 @@ function AppButton(props: {
   const ctxItems: MenuItem[] = [
     { id: "open", label: running ? t("apps.newWindow") : t("apps.open"), icon: AppWindowIcon, disabled: !target, onSelect: launch },
     { id: "admin", label: t("apps.runAsAdmin"), icon: ShieldCheck, disabled: !elevatable, onSelect: () => target && ipc.launchAppAdmin(target).catch((e) => onError(errorMessage(e))) },
+    ...(running ? [{ id:"snap", label:t("tools.snap"), submenu:app.windows.map(w=>({
+      id:String(w.hwnd), label:w.title, submenu:undefined,
+      onSelect:()=>{ localStorage.setItem("winglass.snap.target",String(w.hwnd)); void ipc.openWindow("window-zones").catch(e=>onError(errorMessage(e))); },
+    })) }] : []),
+    { id: "icon", label: t("icon.choose"), onSelect: () => picker.current?.click() },
+    ...(custom.url ? [{ id: "reset-icon", label: t("icon.reset"), onSelect: () => void custom.change(null).catch(e => onError(errorMessage(e))) }] : []),
     { id: "location", label: t("apps.openLocation"), icon: FolderOpen, disabled: !app.exePath, onSelect: () => app.exePath && ipc.openPath(app.exePath).catch((e) => onError(errorMessage(e))) },
     ...(recent.length
       ? [{
@@ -266,6 +276,11 @@ function AppButton(props: {
 
   return (
     <>
+      <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = "";
+        if (file) void custom.change(file).catch(err => onError(errorMessage(err)));
+      }} />
       <button
         ref={ref}
         data-mag=""

@@ -12,6 +12,7 @@
 // 1x1: only the magnifying glass; a click (or the Windows key, `winKeySearch`) opens the flyout with the input.
 // With `winKeySearch` on, the main dock's widget asks the backend for the lone-Win hook while it is mounted.
 
+import { showFile } from "../components/FileLook";
 import { AppWindow, Calculator, ClipboardPaste, File, Folder, Globe, Layers, Lock, MoonStar, OctagonX, Pin, PinOff, Power, RotateCcw, Search, type LucideIcon, ShieldCheck, FolderOpen, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AppIcon } from "../components/AppIcon";
@@ -382,13 +383,15 @@ export function SearchWidget({ span, preview }: WidgetProps) {
             if (item.kind === "path") {
               const Icon = item.hit.isDir ? Folder : File;
               return (
-                <button key={item.hit.path} data-testid="search-path" {...common}>
+                <div key={item.hit.path} className="flex items-center gap-1">
+                <button data-testid="search-path" {...common} onKeyDown={e=>{if(e.code==="Space"&&!item.hit.isDir){e.preventDefault();void showFile(item.hit.path).catch(err=>setError(errorMessage(err)));}}}>
                   <Icon size={18} className="mx-[3px] shrink-0" style={{ color: item.hit.isDir ? "var(--lb-accent)" : "var(--lb-muted)" }} />
                   <span className="min-w-0 flex-1 truncate font-medium">{item.hit.exact && item.hit.isDir ? t("search.openFolder", { name: item.hit.name }) : item.hit.name}</span>
                   <span className="max-w-[45%] shrink-0 truncate lb-faint" style={{ fontSize: "var(--lb-small)", direction: "rtl" }} title={item.hit.path}>
                     {item.hit.path}
                   </span>
                 </button>
+                {!item.hit.isDir&&<button className="lb-icon-btn px-2" onClick={()=>void showFile(item.hit.path).catch(err=>setError(errorMessage(err)))}>{t("tools.look")}</button>}</div>
               );
             }
             if (item.kind === "app") {

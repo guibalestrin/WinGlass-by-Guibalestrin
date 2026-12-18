@@ -6,6 +6,7 @@
 // A seek bar runs along the bottom edge (2x1 / 3x1, players that report a timeline), and the wheel
 // over the tile sets the playing app's own volume (its session in the per-app mixer).
 
+import { LiveLyrics } from "./LiveLyrics";
 import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Music, Pause, PictureInPicture2, Play, SkipBack, SkipForward, X } from "lucide-react";
@@ -55,6 +56,7 @@ function useDetached(): [boolean, (detached: boolean) => void] {
 export function MiniPlayer() {
   const { t } = useI18n();
   const media = useMedia();
+  const [lyrics, setLyrics] = useState(() => localStorage.getItem("winglass.lyrics") === "on");
   const [, setDetached] = useDetached();
   // Hoisted (function declaration) so the drop listener above can call it.
   function attach() {
@@ -113,6 +115,11 @@ export function MiniPlayer() {
         if (e.button === 0 && e.detail === 1 && !(e.target as Element).closest("button")) void getCurrentWindow().startDragging();
       }}
     >
+      <button
+        className="absolute bottom-0 right-0 z-10 h-3 w-3 cursor-nwse-resize border-none bg-transparent"
+        aria-label={t("lyrics.resize")} title={t("lyrics.resize")}
+        onMouseDown={e => { if (e.button === 0) { e.stopPropagation(); void getCurrentWindow().startResizeDragging("SouthEast"); } }}
+      ><span aria-hidden className="absolute bottom-1 right-1 h-1.5 w-1.5 border-b border-r border-white/50" /></button>
       {media.thumbnail && (
         <img
           key={media.thumbnail}
@@ -132,9 +139,13 @@ export function MiniPlayer() {
       <div className="relative min-w-0 flex-1 leading-tight" style={{ textShadow: "0 1px 2px rgb(0 0 0 / 0.5)" }}>
         <div className="truncate text-[13px] font-semibold">{media.title || t("media.notPlaying")}</div>
         <div className="truncate text-[11.5px]" style={{ color: "rgb(255 255 255 / 0.6)" }}>{media.artist}</div>
+        {lyrics && <LiveLyrics key={JSON.stringify([media.title, media.artist, media.album])} media={media} />}
       </div>
       {/* Transport keeps its left-to-right order in Arabic too (the icons are not mirrored). */}
       <div dir="ltr" className="flex shrink-0 items-center gap-2.5">
+        <button className={`${ctrl} h-7 w-7`} aria-pressed={lyrics} title={t("lyrics.toggle")} aria-label={t("lyrics.toggle")}
+          style={{ opacity: lyrics ? 1 : 0.65 }}
+          onClick={() => { localStorage.setItem("winglass.lyrics", lyrics ? "off" : "on"); setLyrics(!lyrics); }}>CC</button>
         <button className={`${ctrl} h-7 w-7`} disabled={!media.canPrevious} onClick={() => run("previous")} aria-label={t("common.previous")}>
           <SkipBack size={15} fill="currentColor" />
         </button>

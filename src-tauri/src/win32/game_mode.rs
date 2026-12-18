@@ -226,6 +226,7 @@ fn unblock_sticky_keys() {
 fn enter(exe: &str) {
     ACTIVE.store(true, Ordering::SeqCst);
     super::exit_log(&format!("game mode on: {}", file_name(exe)));
+    super::memory::request_trim(Duration::from_secs(2));
     boost_power();
     block_sticky_keys();
     // Bound to this thread; Windows drops it by itself if the process dies.

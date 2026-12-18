@@ -204,6 +204,26 @@ export function DockContainer() {
   // Cover-art colours while music plays (Ambiance Musique), the chosen glass tint otherwise.
   // Pure OLED Black takes no tint: no cover-art or glass-tint colour on its rim.
   const ambient = theme.id === "black" ? GLASS_TINTS.clear : music.length > 0 ? music : (GLASS_TINTS[settings?.glassTint ?? "clear"] ?? GLASS_TINTS.clear);
+  const playing = useHub(s => s.media.status === "Playing");
+  const reactive = !!settings?.musicAmbiance && playing && !fullscreen && !clear && theme.id !== "black" && !settings.performanceMode && !settings.ecoMode;
+  useEffect(() => {
+    const pill = pillRef.current;
+    if (!reactive || !pill) return;
+    let alive = true;
+    let timer = 0;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    async function sample() {
+      if (!alive || !pill) return;
+      if (!motion.matches && !document.hidden) {
+        const peak = await ipc.outputPeak().catch(() => 0);
+        if (!alive) return;
+        pill.style.setProperty("--wg-peak", String(Math.min(1, Math.max(0, peak))));
+      } else pill.style.removeProperty("--wg-peak");
+      timer = window.setTimeout(sample, motion.matches || document.hidden ? 1000 : 90);
+    }
+    void sample();
+    return () => { alive = false; clearTimeout(timer); pill.style.removeProperty("--wg-peak"); };
+  }, [reactive]);
   const refraction = settings?.glassRefraction ?? 1;
   const frost = useMemo(() => {
     const preset = frostPreset(settings?.theme, settings?.glassFrostLevel);
@@ -625,6 +645,7 @@ export function DockContainer() {
         )}
         {/* Ambiance Musique: diffuse cover-tinted light inside the bar (fades out with no music). */}
         <div aria-hidden className="lb-ambient" />
+        {reactive && <div aria-hidden className="wg-audio-rim" style={{ color: music[0] ?? "var(--lb-accent)" }} />}
         <div
           ref={headroomRef}
           aria-hidden

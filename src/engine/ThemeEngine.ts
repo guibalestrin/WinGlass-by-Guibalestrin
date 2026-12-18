@@ -119,16 +119,19 @@ export interface GlassStyle {
   glassRefraction: number;
   glassTint: GlassTint;
 }
-export type GlassStyleId = "calibrated" | "optical" | "frost" | "smoked" | "lagoon" | "blush";
+export type GlassStyleId = "calibrated" | "optical" | "frost" | "smoked" | "lagoon" | "blush" | "amethyst" | "jade" | "topaz";
 export const GLASS_STYLES: Record<GlassStyleId, GlassStyle> = {
   calibrated: { theme: "liquid-glass", glassFrostLevel: 0.2, glassRefraction: 1, glassTint: "clear" },
   optical: { theme: "liquid-glass", glassFrostLevel: 0, glassRefraction: 1.4, glassTint: "clear" },
   frost: { theme: "liquid-glass", glassFrostLevel: 0.85, glassRefraction: 0.8, glassTint: "clear" },
   smoked: { theme: "matte-glass", glassFrostLevel: 0.55, glassRefraction: 1, glassTint: "smoke" },
   lagoon: { theme: "liquid-glass", glassFrostLevel: 0.3, glassRefraction: 1.2, glassTint: "ocean" },
+  amethyst: { theme: "matte-glass", glassFrostLevel: 0.57, glassRefraction: 1.35, glassTint: "violet" },
+  jade: { theme: "matte-glass", glassFrostLevel: 0.44, glassRefraction: 1.12, glassTint: "mint" },
+  topaz: { theme: "liquid-glass", glassFrostLevel: 0.18, glassRefraction: 1.52, glassTint: "amber" },
   blush: { theme: "liquid-glass", glassFrostLevel: 0.35, glassRefraction: 1.1, glassTint: "rose" },
 };
-export const GLASS_STYLE_ORDER: GlassStyleId[] = ["calibrated", "optical", "frost", "smoked", "lagoon", "blush"];
+export const GLASS_STYLE_ORDER: GlassStyleId[] = ["calibrated", "optical", "frost", "smoked", "lagoon", "blush", "amethyst", "jade", "topaz"];
 
 /** The style whose four values the settings match exactly (null once the user fine-tunes). */
 export function activeGlassStyle(s: { theme: ThemeId; glassFrostLevel?: number; glassRefraction?: number; glassTint?: GlassTint }): GlassStyleId | null {
