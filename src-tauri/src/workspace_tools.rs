@@ -24,6 +24,26 @@ pub async fn preview_file(path: String) -> Result<tauri::ipc::Response, String> 
     }).await.map_err(|e|e.to_string())?
 }
 
+/// Use the monitor work area of the dropped window, reserving the outer 20% for quarter tiles.
+pub fn drop_zone(handle: isize) -> Option<&'static str> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let hwnd = HWND(handle as *mut _);
+    unsafe {
+        let mut p = POINT::default();
+        GetCursorPos(&mut p).ok()?;
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info).as_bool() { return None; }
+        let r=info.rcWork;
+        if p.x<r.left || p.x>=r.right || p.y<r.top || p.y>=r.bottom { return None; }
+        let left=p.x-r.left < (r.right-r.left)/2;
+        let fifth=(r.bottom-r.top)/5;
+        Some(if p.y<r.top+fifth { if left {"tl"} else {"tr"} }
+            else if p.y>=r.bottom-fifth { if left {"bl"} else {"br"} }
+            else if left {"left"} else {"right"})
+    }
+}
+
 #[tauri::command]
 pub async fn snap_app_window(hwnd: i64, zone: String) -> Result<(), String> {
     if !crate::win32::apps_enum::list_apps().iter().any(|app| app.windows.iter().any(|w|w.hwnd == hwnd)) {

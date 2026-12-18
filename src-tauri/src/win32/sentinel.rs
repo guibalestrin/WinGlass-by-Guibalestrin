@@ -49,6 +49,7 @@ pub enum SentinelEvent {
     DevicesChanged,
     /// The laptop panel's brightness changed outside WinGlass (Fn keys, Windows' slider), in percent.
     BrightnessChanged(u32),
+    SnapDrop(isize),
     ForegroundChanged(isize),
 }
 
@@ -128,6 +129,15 @@ unsafe extern "system" fn foreground_hook(
     if id_object == 0 && !hwnd.is_invalid() {
         LAST_EXTERNAL_FOREGROUND.store(hwnd.0 as isize, Ordering::SeqCst);
         dispatch(SentinelEvent::ForegroundChanged(hwnd.0 as isize));
+    }
+}
+
+unsafe extern "system" fn move_end_hook(
+    _hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, object: i32, child: i32, _thread: u32, _time: u32,
+) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    if object == 0 && child == 0 && !hwnd.is_invalid() && unsafe { GetAsyncKeyState(VK_SHIFT.0 as i32) } < 0 {
+        dispatch(SentinelEvent::SnapDrop(hwnd.0 as isize));
     }
 }
 
@@ -217,6 +227,8 @@ pub fn start(callback: Callback) {
                 0,
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
             );
+            let move_end = windows::Win32::UI::WindowsAndMessaging::EVENT_SYSTEM_MOVESIZEEND;
+            let snap_hook = SetWinEventHook(move_end, move_end, None, Some(move_end_hook), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             let show_hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, None,
                 Some(object_show_hook), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
@@ -235,6 +247,7 @@ pub fn start(callback: Callback) {
             if !hook.is_invalid() {
                 let _ = UnhookWinEvent(hook);
             }
+            if !snap_hook.is_invalid() { let _ = UnhookWinEvent(snap_hook); }
             if !show_hook.is_invalid() {
                 let _ = UnhookWinEvent(show_hook);
             }

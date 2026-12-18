@@ -596,6 +596,9 @@ function AppearanceTab({ s }: { s: Settings }) {
         </div>
       </Section>
       <Section title={t("settings.surface")} description={t("settings.surfaceDesc")}>
+        <Row label={t("tools.shift")}>
+          <Toggle label={t("tools.shift")} checked={!!s.shiftSnap} onChange={v => update(x => ({ ...x, shiftSnap:v }))}/>
+        </Row>
         <Row label={t("island.setting")}>
           <Toggle label={t("island.setting")} checked={!!s.musicIsland} onChange={v => update(x => ({ ...x, musicIsland: v }))} />
         </Row>

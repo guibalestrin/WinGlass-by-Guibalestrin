@@ -367,7 +367,19 @@ pub fn run() {
                     win32::game_mode::restore_for_exit();
                 }
                 SentinelEvent::CloseRequested => restore_and_quit(&sentinel_handle, "WM_CLOSE on the sentinel (graceful taskkill)"),
-                SentinelEvent::TaskbarRecreated => taskbar::reapply(),
+                SentinelEvent::TaskbarRecreated => {
+                    taskbar::reapply();
+                    let _ = sentinel_handle.emit_to("dock","desktop:restore",());
+                }
+                SentinelEvent::SnapDrop(hwnd) => {
+                    if sentinel_handle.state::<AppState>().settings.read().shift_snap {
+                        if let Some(zone) = workspace_tools::drop_zone(hwnd) {
+                            tauri::async_runtime::spawn(async move {
+                                let _ = workspace_tools::snap_app_window(hwnd as i64,zone.to_string()).await;
+                            });
+                        }
+                    }
+                }
                 SentinelEvent::DevicesChanged => {
                     let _ = window_manager::emit_to_docks(&sentinel_handle, "usb:changed", ());
                 }

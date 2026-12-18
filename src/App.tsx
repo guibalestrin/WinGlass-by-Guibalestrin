@@ -72,7 +72,8 @@ function DockWindow() {
       }
     }
     void restore();
-    return () => { active = false; };
+    const off=subscribe("desktop:restore",()=>void restore());
+    return () => { active = false; off(); };
   }, [monitor]);
   const islandQueue = useRef(Promise.resolve());
   useEffect(() => {

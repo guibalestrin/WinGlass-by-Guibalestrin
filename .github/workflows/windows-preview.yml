@@ -1,5 +1,7 @@
 name: Windows preview
 on:
+  push:
+    branches: ['installer/*']
   pull_request:
     paths:
       - 'src/**'
@@ -28,3 +30,26 @@ jobs:
           name: WinGlass-Windows-x64
           path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
+
+  publish-installer:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/installer/')
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WinGlass-Windows-x64
+          path: installer
+      - name: Publish the Windows preview installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          cd installer
+          sha256sum *-setup.exe > SHA256SUMS.txt
+          tag="preview-${SOURCE_SHA:0:12}"
+          gh release create "$tag" --target "$SOURCE_SHA" --prerelease --title "WinGlass 1.4.0 · Windows x64" --notes "Prévia para Windows x64 com Dynamic Island e widgets de área de trabalho." ./*-setup.exe SHA256SUMS.txt

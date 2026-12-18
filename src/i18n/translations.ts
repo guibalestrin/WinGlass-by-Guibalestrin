@@ -155,6 +155,7 @@ const en = {
   "desk.size.m": "Medium",
   "desk.size.l": "Large",
   "tools.look": "Preview",
+  "tools.shift": "Hold Shift when dropping a window to tile it",
   "tools.snap": "Arrange windows",
   "tools.zone": "Zone {i} of {n}",
   "tools.search": "Find an app",

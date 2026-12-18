@@ -140,6 +140,7 @@ export const pt: Dictionary = {
   "desk.size.m": "Médio",
   "desk.size.l": "Grande",
   "tools.look": "Prévia",
+  "tools.shift": "Segure Shift ao soltar uma janela para encaixá-la",
   "tools.snap": "Organizar janelas",
   "tools.zone": "Zona {i} de {n}",
   "tools.search": "Buscar aplicativo",

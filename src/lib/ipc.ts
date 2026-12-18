@@ -265,6 +265,7 @@ export interface AppEvents {
   /** The music tile was pulled out of the bar: detach it into the floating player. */
   "miniplayer:detach": null;
   /** A lone Windows key press (backend `win_key`): the main dock's Search widget takes the keyboard. */
+  "desktop:restore": null;
   "search:open": null;
 }
 
