@@ -1,4 +1,5 @@
 mod commands;
+mod desktop_cards;
 mod graphics;
 mod i18n;
 mod lru;
@@ -190,6 +191,8 @@ pub fn run() {
             commands::set_taskbar_mode,
             commands::restore_taskbar_and_quit,
             commands::open_window,
+            desktop_cards::desktop_card,
+            desktop_cards::desktop_quote,
             commands::size_music_island,
             commands::close_window,
             commands::push_toast,

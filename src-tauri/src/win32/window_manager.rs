@@ -150,7 +150,7 @@ pub fn edge_for_cursor(cursor_y: f64, monitor: MonitorRect) -> DockEdge {
     if cursor_y < monitor.y as f64 + monitor.height as f64 / 2.0 { DockEdge::Top } else { DockEdge::Bottom }
 }
 
-fn pick_monitor(app: &AppHandle, preferred: Option<&str>) -> Option<Monitor> {
+pub(crate) fn pick_monitor(app: &AppHandle, preferred: Option<&str>) -> Option<Monitor> {
     let monitors = app.available_monitors().unwrap_or_default();
     if let Some(name) = preferred {
         if let Some(m) = monitors.iter().find(|m| m.name().map(|n| n == name).unwrap_or(false)) {
@@ -348,7 +348,7 @@ pub fn modal_url(label: &str, tab: Option<&str>) -> String {
 
 /// WebView2 refuses to create a webview whose browser arguments differ from the ones its
 /// user-data folder was first opened with, so runtime-created windows reuse the dock's verbatim.
-fn shared_browser_args(app: &AppHandle) -> Option<String> {
+pub(crate) fn shared_browser_args(app: &AppHandle) -> Option<String> {
     app.config().app.windows.iter().find_map(|w| w.additional_browser_args.clone())
 }
 

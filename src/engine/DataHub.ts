@@ -48,6 +48,7 @@ export interface HubState {
   dockLayout: DockLayout | null;
   position: DockPosition;
   fullscreen: boolean;
+  fullscreenApp: boolean;
 }
 
 const TELEMETRY_HISTORY = 60;
@@ -60,6 +61,7 @@ let state: HubState = {
   dockLayout: null,
   position: "bottom",
   fullscreen: false,
+  fullscreenApp: false,
 };
 
 const listeners = new Set<() => void>();
@@ -167,10 +169,10 @@ export function startHub(options: { calendarTicks?: boolean } = {}): () => void 
   let autoHidden = false;
   const applyHidden = () => {
     const fullscreen = fullscreenApp || (isDock && autoHidden);
-    if (fullscreen === state.fullscreen) return;
+    if (fullscreen === state.fullscreen && fullscreenApp === state.fullscreenApp) return;
     // Pauses CSS animations (index.css) along with the timers gated on `fullscreen`.
     document.documentElement.dataset.hidden = String(fullscreen);
-    setHub({ fullscreen });
+    setHub({ fullscreen, fullscreenApp });
   };
   cleanups.push(
     subscribe("dock:fullscreen", (v) => {
