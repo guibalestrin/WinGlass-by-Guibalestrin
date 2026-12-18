@@ -147,6 +147,11 @@ pub async fn open_window(app: AppHandle, label: String, tab: Option<String>) -> 
     window_manager::open_modal(&app, &label, tab.as_deref())
 }
 
+#[tauri::command]
+pub fn size_music_island(app: AppHandle, expanded: bool) -> Result<(), String> {
+    window_manager::size_music_island(&app, expanded)
+}
+
 /// Destroy the picker / settings window so its WebView2 renderer does not linger in memory.
 #[tauri::command]
 pub async fn close_window(app: AppHandle, label: String) -> Result<(), String> {
@@ -491,6 +496,11 @@ pub async fn audio_set_mute(muted: Option<bool>) -> Result<AudioState, String> {
 #[tauri::command]
 pub async fn audio_set_device(id: String) -> Result<AudioState, String> {
     blocking(move || audio::set_default_device(id)).await
+}
+
+#[tauri::command]
+pub async fn output_peak() -> Result<f32, String> {
+    blocking(audio::output_peak).await
 }
 
 /// Per-app mixer: sessions on the default output, grouped by executable.

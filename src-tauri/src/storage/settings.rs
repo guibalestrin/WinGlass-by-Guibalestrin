@@ -162,6 +162,7 @@ pub struct Settings {
     /// « Mode Clear »: no bar background, every widget floats in its own capsule.
     pub clear_mode: bool,
     /// « Ambiance Musique »: soft glow tinted by the playing track's cover art.
+    pub music_island: bool,
     pub music_ambiance: bool,
     /// « Effet de bulle »: the capsule swells under the cursor (shader droplet + icon room).
     pub glass_bulge: bool,
@@ -235,6 +236,7 @@ impl Default for Settings {
             clock_format: "auto".into(),
             glass_frost_level: DEFAULT_FROST_LEVEL,
             clear_mode: false,
+            music_island: false,
             music_ambiance: false,
             glass_bulge: true,
             capture_visible: false,

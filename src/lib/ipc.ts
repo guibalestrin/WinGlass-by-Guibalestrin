@@ -70,8 +70,8 @@ export const ipc = {
   setTaskbarMode: (mode: TaskbarMode) => invoke<void>("set_taskbar_mode", { mode }),
   restoreTaskbarAndQuit: () => invoke<void>("restore_taskbar_and_quit"),
   notificationHistory: () => invoke<CenterNotification[]>("notification_history"),
-  openWindow: (label: "picker" | "settings" | "setup" | "mini-player" | "center" | "clipboard", tab?: string) => invoke<void>("open_window", { label, tab: tab ?? null }),
-  closeWindow: async (label: "picker" | "settings" | "setup" | "mini-player" | "center" | "clipboard") => {
+  openWindow: (label: "picker" | "settings" | "setup" | "mini-player" | "music-island" | "center" | "clipboard", tab?: string) => invoke<void>("open_window", { label, tab: tab ?? null }),
+  closeWindow: async (label: "picker" | "settings" | "setup" | "mini-player" | "music-island" | "center" | "clipboard") => {
     // Clipboard owns a cancellable animation because its webview can be reused.
     if (label === "clipboard") return invoke<void>("close_window", { label });
     // Closing our own window: play the CSS exit (index.css, data-closing) before it is destroyed.
@@ -127,6 +127,8 @@ export const ipc = {
   /** null toggles. */
   audioSetMute: (muted: boolean | null) => invoke<AudioState>("audio_set_mute", { muted }),
   audioSetDevice: (id: string) => invoke<AudioState>("audio_set_device", { id }),
+  sizeIsland: (expanded: boolean) => invoke<void>("size_music_island", { expanded }),
+  outputPeak: () => invoke<number>("output_peak"),
   getAudioSessions: () => invoke<AppAudio[]>("get_audio_sessions"),
   setAppVolume: (pid: number, volume: number) => invoke<AppAudio[]>("set_app_volume", { pid, volume: Math.round(Math.min(100, Math.max(0, volume))) }),
   setAppMute: (pid: number, muted: boolean) => invoke<AppAudio[]>("set_app_mute", { pid, muted }),

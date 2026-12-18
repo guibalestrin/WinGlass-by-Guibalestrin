@@ -22,7 +22,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::Endpoints::{
-    IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
+    IAudioMeterInformation, IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
 use windows::Win32::Media::Audio::{
     AudioSessionStateActive, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, ISimpleAudioVolume,
@@ -163,6 +163,7 @@ pub fn stepped(current: u32, delta: i32) -> u32 {
 
 #[derive(Debug)]
 enum Command {
+    Peak(Sender<f32>),
     SetVolume(u32),
     Step(i32),
     /// `None` toggles.
@@ -234,6 +235,12 @@ fn request_sessions(make: impl FnOnce(Sender<Result<Vec<AppAudio>, String>>) -> 
     let (reply_tx, reply_rx) = mpsc::channel();
     tx.lock().send((make(reply_tx), None)).map_err(|_| "the audio service stopped".to_string())?;
     reply_rx.recv_timeout(Duration::from_secs(3)).map_err(|_| "the audio service did not answer".to_string())?
+}
+
+pub fn output_peak() -> Result<f32, String> {
+    let (tx, rx) = mpsc::channel();
+    notify(Command::Peak(tx));
+    rx.recv_timeout(Duration::from_millis(500)).map_err(|e| e.to_string())
 }
 
 pub fn sessions() -> Result<Vec<AppAudio>, String> {
@@ -385,6 +392,7 @@ fn list_devices(enumerator: &IMMDeviceEnumerator, default_id: &str) -> Vec<Audio
 }
 
 struct Bound {
+    meter: Option<IAudioMeterInformation>,
     device: IMMDevice,
     endpoint: IAudioEndpointVolume,
     callback: IAudioEndpointVolumeCallback,
@@ -406,7 +414,7 @@ fn bind_default(enumerator: &IMMDeviceEnumerator) -> Option<Bound> {
         let endpoint: IAudioEndpointVolume = device.Activate(CLSCTX_ALL, None).ok()?;
         let callback: IAudioEndpointVolumeCallback = VolumeCallback.into();
         endpoint.RegisterControlChangeNotify(&callback).ok()?;
-        Some(Bound { endpoint, callback, device_id: device_id(&device), device_name: device_name(&device), device })
+        Some(Bound { meter: device.Activate(CLSCTX_ALL, None).ok(), endpoint, callback, device_id: device_id(&device), device_name: device_name(&device), device })
     }
 }
 
@@ -530,7 +538,7 @@ fn apply(enumerator: &IMMDeviceEnumerator, bound: &mut Option<Bound>, command: C
                 };
                 b.endpoint.SetMute(target, &WINGLASS_CONTEXT).map_err(|e| e.to_string())?;
             }
-            Command::Rebind | Command::SetDefault(_) | Command::Sessions(_) | Command::SetAppVolume(..) | Command::SetAppMute(..) => {}
+            Command::Peak(_) | Command::Rebind | Command::SetDefault(_) | Command::Sessions(_) | Command::SetAppVolume(..) | Command::SetAppMute(..) => {}
         }
     }
     Ok(())
@@ -563,6 +571,11 @@ fn run(rx: Receiver<(Command, Option<Reply>)>) {
     super::memory::request_trim(Duration::from_secs(2));
 
     for (command, reply) in rx {
+        if let Command::Peak(sender) = command {
+            let peak = bound.as_ref().and_then(|b| b.meter.as_ref()).and_then(|m| unsafe { m.GetPeakValue().ok() });
+            let _ = sender.send(peak.unwrap_or_default());
+            continue;
+        }
         if matches!(command, Command::Sessions(_) | Command::SetAppVolume(..) | Command::SetAppMute(..)) {
             apply_session_command(bound.as_ref(), command);
             continue;

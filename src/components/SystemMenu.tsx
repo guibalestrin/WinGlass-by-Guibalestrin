@@ -4,6 +4,7 @@
 // disturb) and Windows settings, and the user + power footer (lock, sleep, restart and shut down, the last two behind an
 // in-menu confirmation). Closes on an outside click or Escape.
 
+import { useDockIcon } from "../lib/useDockIcon";
 import {
   ArrowLeft,
   Bell,
@@ -723,6 +724,7 @@ function MenuGlass() {
 }
 
 export function WindowsButton() {
+  const icon = useDockIcon("start");
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   useEffect(() => subscribe("search:open", () => setOpen(false)), []);
@@ -742,7 +744,7 @@ export function WindowsButton() {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <WindowsGlyph size={18} />
+        {icon.url ? <img src={icon.url} alt="" draggable={false} className="h-6 w-6 object-contain" /> : <WindowsGlyph size={18} />}
       </button>
       <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={MENU_WIDTH} surface={SURFACE} testId="system-menu-popover">
         {glass && <MenuGlass />}

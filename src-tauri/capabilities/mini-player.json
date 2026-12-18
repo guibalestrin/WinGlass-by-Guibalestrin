@@ -1,0 +1,6 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mini-player-resize",
+  "windows": ["mini-player"],
+  "permissions": ["core:window:allow-start-resize-dragging"]
+}
