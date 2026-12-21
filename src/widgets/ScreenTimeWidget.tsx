@@ -69,7 +69,7 @@ export function ScreenTimeWidget({ span }: WidgetProps) {
                 <div
                   key={i}
                   className="flex-1 rounded-[2px]"
-                  title={`${i + offset}${hourSuffix} · ${formatDuration(v)}`}
+                  title={`${i + offset}${hourSuffix}  ${formatDuration(v)}`}
                   style={{
                     height: `${Math.max(6, (v / max) * 100)}%`,
                     background: i + offset === currentHour ? "var(--lb-accent)" : v > 0 ? "var(--lb-muted)" : "var(--lb-track)",
@@ -92,7 +92,7 @@ export function ScreenTimeWidget({ span }: WidgetProps) {
             <div
               key={h}
               className="flex-1 rounded-[2px]"
-              title={`${h}${hourSuffix} · ${formatDuration(v)}`}
+              title={`${h}${hourSuffix}  ${formatDuration(v)}`}
               style={{ height: `${Math.max(5, (v / Math.max(3600, ...hourly)) * 100)}%`, background: h === currentHour ? "var(--lb-accent)" : v > 0 ? "var(--lb-muted)" : "var(--lb-track)", opacity: v > 0 ? 1 : 0.6 }}
             />
           ))}

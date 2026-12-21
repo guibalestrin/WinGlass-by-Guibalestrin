@@ -73,7 +73,7 @@ export function ClipRow(props: { item: ClipItem; onPaste: () => void; onPin: () 
         )}
         <span className="mt-0.5 block text-[10.5px] tabular-nums lb-faint">
           {when(item.at)}
-          {item.kind === "text" && item.chars > item.text.length ? ` · ${t("clipboard.chars", { n: item.chars })}` : ""}
+          {item.kind === "text" && item.chars > item.text.length ? `  ${t("clipboard.chars", { n: item.chars })}` : ""}
         </span>
       </button>
       <button

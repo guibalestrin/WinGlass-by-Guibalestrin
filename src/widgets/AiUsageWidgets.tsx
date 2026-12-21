@@ -106,7 +106,7 @@ function BurnChart({ id, tier, now }: { id: ProviderId; tier: UsageTier; now: nu
   const summary = p.outAt ? t("ai.outByPace", { when: when(p.outAt) }) : t("ai.safePace", { when: when(p.end) });
   return (
     <div className="flex flex-col gap-1">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={`${formatPercent(tier.percent)} · ${summary}`} style={{ overflow: "visible" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={`${formatPercent(tier.percent)}  ${summary}`} style={{ overflow: "visible" }}>
         <defs>
           <linearGradient id={`burn-${id}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={GREEN} stopOpacity={0.32} />

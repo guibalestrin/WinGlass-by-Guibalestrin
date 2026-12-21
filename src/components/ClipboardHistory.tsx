@@ -137,7 +137,7 @@ export function ClipboardHistory() {
       <div className="relative flex h-full flex-col gap-4 p-4">
         <header className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px]" style={{ background: "var(--lb-track)", color: "var(--lb-accent)" }}><ClipboardList size={22} /></span>
-          <div className="min-w-0 flex-1"><div className="mb-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] lb-faint">WinGlass · Win + V</div><h1 className="text-[18px] font-semibold leading-tight">{t("clipboard.title")}</h1></div>
+          <div className="min-w-0 flex-1"><div className="mb-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] lb-faint">WinGlass <kbd className="ms-2 tracking-normal">Win + V</kbd></div><h1 className="text-[18px] font-semibold leading-tight">{t("clipboard.title")}</h1></div>
           <button className="lb-icon-btn lb-focus h-8 w-8 shrink-0 rounded-full" aria-label={t("common.close")} onClick={close}><X size={16} /></button>
         </header>
         <label className="flex items-center gap-2 rounded-xl border px-3 py-2.5" style={{ background: "var(--lb-track)", borderColor: "var(--lb-border)" }}>

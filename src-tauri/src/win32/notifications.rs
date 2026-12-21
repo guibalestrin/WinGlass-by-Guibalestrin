@@ -263,11 +263,11 @@ fn toast_texts(app_id: &str, lines: &[String]) -> Option<(String, String, String
     let first = lines.first()?;
     if is_balloon(app_id) {
         if lines.len() >= 2 {
-            return Some((first.clone(), lines[1].clone(), lines[2..].join(" · ")));
+            return Some((first.clone(), lines[1].clone(), lines[2..].join("  ")));
         }
         return Some((String::new(), first.clone(), String::new()));
     }
-    Some((display_name(app_id), first.clone(), lines[1..].join(" · ")))
+    Some((display_name(app_id), first.clone(), lines[1..].join("  ")))
 }
 
 fn toast_spec(row: &Row) -> Option<serde_json::Value> {

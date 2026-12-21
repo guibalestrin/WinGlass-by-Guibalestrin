@@ -53,6 +53,6 @@ export function DesktopGallery(){
       {kind==="photo"&&<label>{t("desk.photo")}<input key={fileKey} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}
       <div className="dw-actions"><button disabled={busy} onClick={()=>void save()}>{editing?<Check size={15}/>:<Plus size={15}/>} {t(editing?"common.save":"desk.add")}</button>{editing&&<button disabled={busy} onClick={()=>choose(kind)}>{t("desk.new")}</button>}</div>
       {error&&<p role="alert">{error}</p>}
-      {items.length>0&&<section className="dw-installed"><h3>{t("desk.installed")}</h3>{items.map(card=><div key={card.id}><button disabled={busy} onClick={()=>choose(card.kind,card)}>{t(`desk.${card.kind}`)} · {t(`desk.size.${card.size}`)}</button><button disabled={busy} aria-label={t("common.remove")} onClick={()=>void remove(card)}><Trash2 size={14}/></button></div>)}</section>}
+      {items.length>0&&<section className="dw-installed"><h3>{t("desk.installed")}</h3>{items.map(card=><div key={card.id}><button disabled={busy} onClick={()=>choose(card.kind,card)}>{t(`desk.${card.kind}`)}<span className="ms-3 lb-muted">{t(`desk.size.${card.size}`)}</span></button><button disabled={busy} aria-label={t("common.remove")} onClick={()=>void remove(card)}><Trash2 size={14}/></button></div>)}</section>}
     </div></div>;
 }

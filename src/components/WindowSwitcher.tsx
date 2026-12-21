@@ -95,7 +95,7 @@ export function WindowSwitcher() {
     <div className="wg-switcher" role="dialog" aria-label="Alt + Tab" style={{ width: Math.max(420, grid.columns * (grid.card + GAP) - GAP + 54) }}>
       <div className="flex items-center justify-between px-3 pb-3 text-xs lb-muted">
         <span className="font-semibold tracking-wider">WinGlass</span>
-        <span>Tab · ← ↑ ↓ → · Enter · Esc</span>
+        <span className="wg-keys"><kbd>Tab</kbd><kbd>← ↑ ↓ →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span>
       </div>
       <div ref={root} role="listbox" className="flex flex-wrap content-start justify-center overflow-y-auto" style={{ scrollbarWidth: "none", gap: GAP, maxHeight: "calc(100vh - 120px)" }}>
         {state.windows.map((item, index) => (

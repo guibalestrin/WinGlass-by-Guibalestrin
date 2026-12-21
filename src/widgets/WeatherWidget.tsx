@@ -127,7 +127,7 @@ function Forecast({ d }: { d: WeatherData }) {
         <WeatherGlyph code={d.code} isDay={d.isDay} size={40} />
         <div className="text-[34px] font-light leading-none tabular-nums">{deg(d.current)}</div>
         <div className="min-w-0 flex-1 truncate text-[12.5px] lb-muted">
-          {t(conditionKey(d.code))} · {t("weather.highLow", { high: deg(d.high), low: deg(d.low) })}
+          {t(conditionKey(d.code))} <span className="ms-1">{t("weather.highLow", { high: deg(d.high), low: deg(d.low) })}</span>
         </div>
       </div>
       <div className="grid grid-cols-7 gap-0.5 rounded-lg px-1 py-2" style={{ background: "var(--lb-card)" }}>

@@ -112,7 +112,7 @@ export function QuickTogglesWidget({ span }: WidgetProps) {
     networkType === "ethernet"
       ? { icon: EthernetPort, label: adapter ?? "Ethernet", title: t("network.ethernet", { name: adapter ?? "Ethernet" }) }
       : networkType === "disconnected"
-        ? { icon: WifiOff, label: t("toggle.wifi"), title: `${t("network.offline")} · ${state("wifi") ? t("toggle.on", { label: t("toggle.wifi") }) : t("toggle.off", { label: t("toggle.wifi") })}` }
+        ? { icon: WifiOff, label: t("toggle.wifi"), title: `${t("network.offline")}  ${state("wifi") ? t("toggle.on", { label: t("toggle.wifi") }) : t("toggle.off", { label: t("toggle.wifi") })}` }
         : { icon: Wifi, label: t("toggle.wifi"), title: adapter ? t("network.wifi", { name: adapter }) : undefined };
   return (
     <WidgetCard span={span} padded={false} className="gap-1 p-1">
@@ -413,7 +413,7 @@ function HardwareMetricWidget(props: WidgetProps & { metric: keyof typeof METRIC
     const usedPct = last.diskTotalGb > 0 ? 100 - (last.diskFreeGb / last.diskTotalGb) * 100 : 0;
     return (
       <>
-      <WidgetCard span={span} cardRef={cardRef} onClick={toggle} className={toggle ? "cursor-pointer" : ""} title={`${label} · ${t("storage.freeOf", { free: formatGb(last.diskFreeGb), total: formatGb(last.diskTotalGb) })}`}>
+      <WidgetCard span={span} cardRef={cardRef} onClick={toggle} className={toggle ? "cursor-pointer" : ""} title={`${label}  ${t("storage.freeOf", { free: formatGb(last.diskFreeGb), total: formatGb(last.diskTotalGb) })}`}>
         <div className="flex w-full min-w-0 items-center gap-2">
           <Icon size={16} className="shrink-0" style={{ color: spec.color }} />
           <div className="min-w-0 flex-1 leading-tight">
@@ -431,7 +431,7 @@ function HardwareMetricWidget(props: WidgetProps & { metric: keyof typeof METRIC
 
   return (
     <>
-    <WidgetCard span={span} cardRef={cardRef} onClick={toggle} className={toggle ? "cursor-pointer" : ""} title={network ? `${label} · ${network.text}` : label} fit="value">
+    <WidgetCard span={span} cardRef={cardRef} onClick={toggle} className={toggle ? "cursor-pointer" : ""} title={network ? `${label}  ${network.text}` : label} fit="value">
       <div className={`flex min-w-0 items-center gap-2 ${span === "1x1" ? "" : "w-full"}`}>
         <Icon size={16} className="shrink-0" style={{ color: last?.networkType === "disconnected" && network ? "var(--lb-red)" : spec.color }} />
         <div className="min-w-0 leading-tight">
@@ -494,7 +494,7 @@ function TopAppsWidget({ span, kind }: WidgetProps & { kind: "cpu" | "ram" }) {
   const color = kind === "cpu" ? "var(--lb-accent)" : "var(--lb-purple)";
   return (
     <>
-      <WidgetCard span={span} cardRef={cardRef} title={rows.map((r) => `${r.name} ${r.value}`).join(" · ") || label} onClick={preview ? undefined : () => setOpen((o) => !o)} className="cursor-pointer">
+      <WidgetCard span={span} cardRef={cardRef} title={rows.map((r) => `${r.name} ${r.value}`).join("  ") || label} onClick={preview ? undefined : () => setOpen((o) => !o)} className="cursor-pointer">
         <div className="flex w-full min-w-0 items-center gap-2">
           <Icon size={16} strokeWidth={2.2} className="shrink-0" style={{ color }} />
           {shown.length === 0 ? (

@@ -53,7 +53,7 @@ export function DesktopsWidget({ span, preview }: WidgetProps) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [go, preview]);
 
-  const title = error ?? `${t("desktops.title")} · ${nameOf(current)}`;
+  const title = error ?? `${t("desktops.title")}  ${nameOf(current)}`;
   return (
     <>
       <WidgetCard span={span} cardRef={ref} title={title} onClick={() => !preview && setOpen((o) => !o)} className="cursor-pointer">
@@ -180,7 +180,7 @@ export function ShelfWidget({ span, preview }: WidgetProps) {
       <WidgetCard
         span={span}
         cardRef={ref}
-        title={`${t("widget.shelf.name")} · ${label}`}
+        title={`${t("widget.shelf.name")}  ${label}`}
         onClick={() => !preview && setOpen((o) => !o)}
         className="cursor-pointer"
       >

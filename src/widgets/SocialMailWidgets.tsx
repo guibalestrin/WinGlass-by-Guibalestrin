@@ -28,7 +28,7 @@ function SocialWidget(props: WidgetProps & { providerId: ProviderId; name: strin
               <span style={{ color: d.deltaToday >= 0 ? "var(--lb-green)" : "var(--lb-red)" }}>{formatSigned(d.deltaToday)}</span>
             ) : (
               <>
-                <span className="lb-muted">{d.metric === "subscribers" ? t("social.subscribers") : t("social.followers")} · </span>
+                <span className="lb-muted">{d.metric === "subscribers" ? t("social.subscribers") : t("social.followers")}  </span>
                 <span style={{ color: d.deltaToday >= 0 ? "var(--lb-green)" : "var(--lb-red)" }}>{t("social.today", { delta: formatSigned(d.deltaToday) })}</span>
               </>
             )}

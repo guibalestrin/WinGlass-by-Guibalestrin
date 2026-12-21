@@ -44,7 +44,7 @@ const TABLE: [[&str; 10]; 2] = [
         "Adicionar widgets",
         "Configurações do WinGlass",
         "Barra de tarefas do Windows restaurada",
-        "Ctrl + Alt + Shift + R · O WinGlass continua aberto",
+        "Ctrl + Alt + Shift + R    O WinGlass continua aberto",
         "Modo gamer encerrado",
         "Notificações e energia voltaram ao normal",
     ],
@@ -57,7 +57,7 @@ const TABLE: [[&str; 10]; 2] = [
         "Add Widgets",
         "WinGlass Settings",
         "Windows taskbar restored",
-        "Ctrl + Alt + Shift + R · WinGlass keeps running",
+        "Ctrl + Alt + Shift + R    WinGlass keeps running",
         "Game mode off",
         "Notifications and power are back to normal",
     ],
@@ -102,7 +102,7 @@ mod tests {
                 assert!(!tr(lang, text).trim().is_empty(), "{lang:?} {text:?} is empty");
             }
             // The hotkey hint keeps the shortcut; WinGlass stays a brand name everywhere.
-            assert!(tr(lang, Text::ToastTaskbarRestoredSub).contains("R ·"));
+            assert!(tr(lang, Text::ToastTaskbarRestoredSub).contains("Ctrl + Alt + Shift + R"));
             assert!(tr(lang, Text::SettingsTitle).contains("WinGlass"));
         }
     }

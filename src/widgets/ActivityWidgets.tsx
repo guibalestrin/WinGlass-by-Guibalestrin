@@ -64,7 +64,7 @@ export function MicrophoneWidget({ span, preview }: WidgetProps) {
   const status = !mic ? t("common.loading") : !mic.available ? t("mic.none") : mic.muted ? t("mic.muted") : capturing ? t("mic.inUse", { apps: mic.inUse.join(", ") }) : t("mic.idle");
   const Icon = mic?.muted ? MicOff : Mic;
   const color = !mic?.available ? "var(--lb-faint)" : mic.muted ? "var(--lb-red)" : capturing ? "var(--lb-green)" : "var(--lb-text)";
-  const title = error ?? (mic?.available ? `${mic.name} · ${status}\n${t("mic.toggle")}` : status);
+  const title = error ?? (mic?.available ? `${mic.name}  ${status}\n${t("mic.toggle")}` : status);
 
   return (
     <WidgetCard span={span} title={title} onClick={toggle} className="cursor-pointer">

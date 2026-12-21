@@ -1343,16 +1343,6 @@ html[data-preview="on"] .lb-mag-label {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 0 24px rgb(255 255 255 / 0.05);
 }
 
-/* Small circular glass indicator in a card's top-right corner. */
-.lgs-orb {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  background: rgb(255 255 255 / 0.05);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
-}
 /* Recessed pill fields: inputs, selects, and labels wrapping a transparent input (searches). */
 .lgs :is(input:not([type="range"], [type="checkbox"], [type="color"], .bg-transparent), select, textarea),
 .lgs label:has(> input.bg-transparent) {
@@ -1900,3 +1890,6 @@ html[data-window="clipboard"] #root > * { opacity: 0; will-change: opacity, tran
 .di-dock i {display:grid;place-items:center;color:#172030}
 .di-dock i svg{width:12px;height:12px;stroke-width:2.3}
 .di-scene:is([data-side=left],[data-side=right]) .di-dock svg{width:8px;height:8px}
+.wg-keys{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px}
+.wg-keys>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.wg-keys kbd{font:inherit;font-weight:550;line-height:17px;padding:0 5px;border-radius:5px;background:var(--lb-track);color:var(--lb-text);box-shadow:inset 0 -1px 0 var(--lb-card-hover)}

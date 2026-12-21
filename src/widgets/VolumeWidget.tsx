@@ -336,7 +336,7 @@ export function VolumeWidget({ span, preview: previewProp }: WidgetProps) {
       <WidgetCard
           span={span}
           cardRef={ref}
-          title={error ?? (state.available ? `${state.deviceName} · ${label}` : t("volume.unavailable"))}
+          title={error ?? (state.available ? `${state.deviceName}  ${label}` : t("volume.unavailable"))}
           onClick={() => !preview && state.available && setOpen((o) => !o)}
           onWheel={onCardWheel}
           className="cursor-pointer gap-2"

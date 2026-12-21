@@ -150,7 +150,7 @@ class AutomationEngineImpl {
       id: `renewal-${up.event.uid}`,
       kind: "renewal",
       title: t("toast.renewal.title", { title: up.event.title, day: formatRelativeDay(start) }),
-      subtitle: `${when} · ${t(up.event.recurring ? "toast.renewal.promptRecurring" : "toast.renewal.prompt")}`,
+      subtitle: `${when}  ${t(up.event.recurring ? "toast.renewal.promptRecurring" : "toast.renewal.prompt")}`,
       actionLabel: t("toast.renewal.keep"),
       action: { kind: "dismiss" },
       secondaryLabel: t("toast.renewal.cancel"),
@@ -242,7 +242,7 @@ class AutomationEngineImpl {
       id: `revenue-${providerId}-${crossed}`,
       kind: "revenue",
       title: t("toast.revenue.title", { amount: formatMoney(crossed, data.currency) }),
-      subtitle: `${t("toast.revenue.subtitle")} · ${data.provider}`,
+      subtitle: `${t("toast.revenue.subtitle")}  ${data.provider}`,
       durationMs: 12_000,
     });
   }

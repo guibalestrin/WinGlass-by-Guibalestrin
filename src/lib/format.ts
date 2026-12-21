@@ -245,7 +245,7 @@ export function startTimeFormatted(start: Date, allDay: boolean, now = new Date(
   if (allDay) return word ? t("fmt.allDay", { day: dayWord(word) }) : formatMediumDate(start);
   if (word === "today") return formatTime(start);
   if (word === "tomorrow") return t("fmt.tomorrowAt", { time: formatTime(start) });
-  return `${formatMediumDate(start)} · ${formatTime(start)}`;
+  return `${formatMediumDate(start)}  ${formatTime(start)}`;
 }
 
 export function clamp(value: number, min: number, max: number): number {

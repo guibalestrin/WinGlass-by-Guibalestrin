@@ -289,7 +289,7 @@ function MonthCalendar(props: { events: CalendarEvent[]; configured: boolean; no
             >
               <Filter size={11} strokeWidth={2.6} />
               {t("calendar.calendars")}
-              {hidden.length > 0 && <span className="lb-muted">· {calendars.length - hidden.length}</span>}
+              {hidden.length > 0 && <span className="lb-muted">{calendars.length - hidden.length}</span>}
             </button>
           )}
           {filterOpen && (
@@ -339,7 +339,7 @@ function MonthCalendar(props: { events: CalendarEvent[]; configured: boolean; no
             ) : (
               dayEvents.map((e) => {
                 const color = e.allDay ? ALL_DAY_PURPLE : calendarColor(e.calendar);
-                const sub = [e.calendar, e.location].filter(Boolean).join(" · ");
+                const sub = [e.calendar, e.location].filter(Boolean).join("  ");
                 const local = e.uid.startsWith("local-");
                 return (
                   <div key={e.uid} className="lb-row group flex items-center gap-2 rounded-md px-1.5 py-1.5">
@@ -431,7 +431,6 @@ export function CalendarWidget({ span }: WidgetProps) {
           {span !== "1x1" && <span className="lb-muted truncate">{startTimeFormatted(start, next.allDay, now)}</span>}
           {!next.allDay && (
             <span className={`font-semibold ${span === "1x1" ? "truncate" : "shrink-0"}`} style={{ color: soon ? "var(--lb-red)" : EVENT_BLUE }}>
-              {span !== "1x1" && "· "}
               {formatCountdown(minutes, span === "1x1")}
             </span>
           )}
@@ -447,7 +446,7 @@ export function CalendarWidget({ span }: WidgetProps) {
         cardRef={ref}
         padded={false}
         className="gap-2 ps-1 pe-2.5"
-        title={next ? `${t("calendar.nextEvent")} · ${next.title}` : undefined}
+        title={next ? `${t("calendar.nextEvent")}  ${next.title}` : undefined}
         onClick={() => {
           if (!preview) setOpen((o) => !o);
         }}

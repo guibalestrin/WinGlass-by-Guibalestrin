@@ -608,7 +608,7 @@ export function MotionVideoStudio() {
           </div>
           <div>
             <h1 className="text-sm font-semibold tracking-tight">WinGlass Motion Studio</h1>
-            <p className="text-[11px] text-white/50">TikTok 15s Product Reveal · 1080×1920 @ 60 FPS</p>
+            <p className="text-[11px] text-white/50">TikTok 15s Product Reveal  1080×1920 @ 60 FPS</p>
           </div>
         </div>
 
@@ -734,7 +734,6 @@ export function MotionVideoStudio() {
 
           <div className="flex items-center gap-2 text-xs text-white/40">
             <span>Frame {Math.round(currentTime * FPS)} / {TOTAL_FRAMES}</span>
-            <span>·</span>
             <span>60 FPS</span>
           </div>
         </div>

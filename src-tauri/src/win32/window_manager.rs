@@ -329,14 +329,14 @@ pub fn modal_spec(label: &str, lang: Lang) -> Option<(f64, f64, &'static str)> {
         // The Setup Wizard's copy is English by design (it previews the language picked on slide 1).
         "setup" => Some((760.0, 640.0, "WinGlass Setup")),
         // Music tile detached from the dock (« Détacher »): dragged anywhere, position kept by the page.
-        "window-zones" => Some((520.,240.,"WinGlass • Snap")),
-        "file-look" => Some((760., 530., "WinGlass • Quick Look")),
+        "window-zones" => Some((520.,240.,"WinGlass Snap")),
+        "file-look" => Some((760., 530., "WinGlass Quick Look")),
         "music-island" => Some((246.0, 44.0, "WinGlass Island")),
         "mini-player" => Some((330.0, 60.0, "WinGlass Music")),
-        "switcher" => Some((1180.0, 660.0, "WinGlass • Alt + Tab")),
+        "switcher" => Some((1180.0, 660.0, "WinGlass Alt + Tab")),
         // Win+A panel; its height follows the screen (`dock_right`).
         "center" => Some((380.0, 720.0, "WinGlass Center")),
-        "clipboard" => Some((380.0, 720.0, "WinGlass • Win + V")),
+        "clipboard" => Some((380.0, 720.0, "WinGlass Win + V")),
         _ => None,
     }
 }

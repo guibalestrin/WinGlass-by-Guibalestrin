@@ -69,7 +69,7 @@ function WeatherFace() {
   const { data }=useProvider<WeatherData>("weather"); const {t}=useI18n();
   if (!data) return <small>{t("desk.unavailable")}</small>;
   const Glyph=weatherIcon(data.code,data.isDay);
-  return <div className="dw-stat"><span>{data.city}</span><strong>{data.current == null?"—":Math.round(data.current)+"°"} <Glyph size={26}/></strong><small>↑ {data.high??"—"}° · ↓ {data.low??"—"}°</small></div>;
+  return <div className="dw-stat"><span>{data.city}</span><strong>{data.current == null?"—":Math.round(data.current)+"°"} <Glyph size={26}/></strong><small>↑ {data.high??"—"}°　↓ {data.low??"—"}°</small></div>;
 }
 function Agenda() {
   const {data}=useProvider<CalendarData>("calendar"), {t,locale}=useI18n(), now=useNow(60000);

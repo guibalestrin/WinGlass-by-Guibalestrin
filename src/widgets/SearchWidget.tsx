@@ -478,8 +478,10 @@ export function SearchWidget({ span, preview }: WidgetProps) {
               </button>
             );
           })}
-          <div className="mt-1 px-2 lb-faint" style={{ fontSize: "calc(var(--lb-small) - 1px)" }}>
-            {t("search.hint")}
+          <div className="wg-keys mt-1 px-2 lb-muted">
+            <span><kbd>↑ ↓</kbd>{t("search.choose")}</span>
+            <span><kbd>Enter</kbd>{t("search.launch")}</span>
+            <span><kbd>Esc</kbd>{t("common.close")}</span>
           </div>
           {error && (
             <div className="truncate px-2" style={{ fontSize: "var(--lb-small)", color: "var(--lb-red)" }} title={error}>

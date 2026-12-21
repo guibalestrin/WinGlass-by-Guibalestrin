@@ -403,7 +403,7 @@ fn internal_write(percent: u32) -> Result<Display, String> {
         },
         None => "no \\\\.\\LCD device".to_string(),
     };
-    power_policy_set(percent).map(|()| internal(percent)).map_err(|policy| format!("{wmi_err} · {lcd_err} · {policy}"))
+    power_policy_set(percent).map(|()| internal(percent)).map_err(|policy| format!("{wmi_err}, {lcd_err}, {policy}"))
 }
 
 // ---------------------------------------------------------------------------------------------

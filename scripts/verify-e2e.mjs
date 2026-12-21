@@ -334,7 +334,7 @@ try {
       menu: ["Add Widgets…", "Style", "Size", "Position", "Langue / Language", "Automations", "Settings", "Restore Windows Taskbar & Quit"],
       toasts: {
         preMeetingPause: ["Design review in 2 min", "At ", "Calendar"],
-        aiLimitWarning: ["Claude Weekly limit runs out tomorrow at 4:00 PM", "At this pace · Resets"],
+        aiLimitWarning: ["Claude Weekly limit runs out tomorrow at 4:00 PM", "Resets"],
         revenueMilestone: ["in 30 days", "Milestone reached"],
         renewalReminder: ["Figma subscription renews", "At ", "keep or cancel?", "Keep", "Cancel it"],
       },

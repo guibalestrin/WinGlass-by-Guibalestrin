@@ -167,7 +167,7 @@ function Toggle(props: Omit<Parameters<typeof LiquidGlassToggle>[0], "variant">)
 
 // ---------------------------------------------------------------- form primitives
 
-/** Bento card: molded glass (24 px radius, thick specular rim, `.lgs-glass`), a glass orb top-right. Rows sit on hairlines. */
+/** Bento card: molded glass (24 px radius, thick specular rim, `.lgs-glass`). Rows sit on hairlines. */
 function Section(props: { title: string; description?: string; children: ReactNode; span?: 1 | 2; aside?: ReactNode }) {
   return (
     <section data-setting={props.title}
@@ -179,7 +179,7 @@ function Section(props: { title: string; description?: string; children: ReactNo
           <h3 className="m-0 text-[13px] font-semibold">{props.title}</h3>
           {props.description && <p className="m-0 mt-0.5 text-[11.5px] lb-muted">{props.description}</p>}
         </div>
-        {props.aside ?? <span className="lgs-orb" aria-hidden="true" />}
+        {props.aside}
       </div>
       <div className="flex flex-col gap-1.5">{props.children}</div>
     </section>
@@ -446,7 +446,7 @@ function PreferencesTab({s}:{s:Settings}) {
         </Row>
       </Section>
       <Section span={1} title={t("settings.units")}>
-        <Row label={`${t("settings.weather")} · ${t("metric.temp")}`}>
+        <Row label={`${t("settings.weather")} / ${t("metric.temp")}`}>
           <Segmented value={s.providers.weatherFahrenheit ? "f" : "c"} options={[{ value: "c", label: "°C" }, { value: "f", label: "°F" }]} onChange={(v) => update((x) => ({ ...x, providers: { ...x.providers, weatherFahrenheit: v === "f" } }))} />
         </Row>
         <Row label={t("widget.clock.name")}>
@@ -484,8 +484,8 @@ function PreferencesTab({s}:{s:Settings}) {
         <Row label={t("settings.winACenter")} hint={t("settings.winACenterHint")}>
           <Toggle label={t("settings.winACenter")} checked={s.winACenter !== false} onChange={(v) => update((x) => ({ ...x, winACenter: v }))} />
         </Row>
-        <Row label="Explorer · WinGlass" hint={framesSupported ? undefined : t("settings.explorerFramesUnsupported")}>
-          <Toggle label="Explorer · WinGlass" disabled={!framesSupported} checked={framesSupported && s.matchExplorerFrames !== false} onChange={(v) => update((x) => ({ ...x, matchExplorerFrames: v }))} />
+        <Row label="Explorer" hint={framesSupported ? undefined : t("settings.explorerFramesUnsupported")}>
+          <Toggle label="Explorer" disabled={!framesSupported} checked={framesSupported && s.matchExplorerFrames !== false} onChange={(v) => update((x) => ({ ...x, matchExplorerFrames: v }))} />
         </Row>
         <Row label={t("settings.mirrorNotifications")} hint={t("settings.mirrorNotificationsHint")}>
           <Toggle label={t("settings.mirrorNotifications")} checked={s.mirrorNotifications === true} onChange={(v) => update((x) => ({ ...x, mirrorNotifications: v }))} />
@@ -617,7 +617,7 @@ function AppearanceTab({ s }: { s: Settings }) {
         <div className="flex flex-col gap-1 border-0 border-t border-solid pt-3" style={{ borderColor: "var(--g-hair)", opacity: glassTheme ? 1 : 0.5 }}>
           <div className="flex items-baseline gap-2 text-[12.5px]">
             <span className="flex-1">{t("settings.frost")}</span>
-            <span className="text-[12px] font-semibold tabular-nums">{glassTheme ? `${frostName} · ${formatPercent(frostLevel)}` : t("settings.frostHint")}</span>
+            <span className="text-[12px] font-semibold tabular-nums">{glassTheme ? `${frostName} (${formatPercent(frostLevel)})` : t("settings.frostHint")}</span>
           </div>
           <input
             type="range"
@@ -1188,8 +1188,8 @@ function SignIn({ provider, names }: { provider: AccountStatus["provider"]; name
             <span className="truncate">
               {t("account.connected")}
               <span className="font-normal lb-faint">
-                {" · "}
-                {status?.detail ? `${status.detail} · ` : ""}
+                {"  "}
+                {status?.detail ? `${status.detail}  ` : ""}
                 {status?.source === "manual" ? t("account.viaManual") : t("account.viaCli")}
               </span>
             </span>

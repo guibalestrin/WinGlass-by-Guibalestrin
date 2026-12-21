@@ -52,7 +52,7 @@ export function DayTimelineWidget({ span }: WidgetProps) {
   let headline: string;
   if (!view.data) headline = view.status === "loading" ? t("common.loading") : t("timeline.connect");
   else if (current) headline = t("timeline.now", { title: title(current) });
-  else if (next) headline = `${title(next)} · ${formatCountdown((next.start - nowMs) / 60_000)}`;
+  else if (next) headline = `${title(next)}  ${formatCountdown((next.start - nowMs) / 60_000)}`;
   else headline = t("timeline.free");
 
   // Hour ticks: every 3 h on 3x1, every 4 h on 2x1.
@@ -65,7 +65,7 @@ export function DayTimelineWidget({ span }: WidgetProps) {
       <div className="flex w-full min-w-0 flex-col justify-center gap-1">
         <div className="flex min-w-0 items-baseline gap-1.5 leading-tight">
           <span className="truncate font-semibold" style={{ fontSize: "var(--lb-small)" }}>{headline}</span>
-          {allDay > 0 && <span className="shrink-0 lb-muted" style={{ fontSize: "calc(var(--lb-small) - 1px)" }}>· {t("timeline.allDay", { n: allDay })}</span>}
+          {allDay > 0 && <span className="shrink-0 lb-muted" style={{ fontSize: "calc(var(--lb-small) - 1px)" }}>{t("timeline.allDay", { n: allDay })}</span>}
         </div>
         <div className="relative h-[12px]" role="img" aria-label={headline}>
           <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full" style={{ background: "var(--lb-track)" }} />
@@ -79,7 +79,7 @@ export function DayTimelineWidget({ span }: WidgetProps) {
             return (
               <span
                 key={x.e.uid}
-                title={`${title(x)} · ${formatTime(new Date(x.start))}–${formatTime(new Date(x.end))}`}
+                title={`${title(x)}  ${formatTime(new Date(x.start))}–${formatTime(new Date(x.end))}`}
                 className="absolute top-1/2 h-[8px] -translate-y-1/2 rounded-full"
                 style={{ left: `${left}%`, width: `${width}%`, background: x === current ? "var(--lb-green)" : "var(--lb-accent)", opacity: past ? 0.4 : 1 }}
               />
@@ -169,7 +169,7 @@ export function SunWidget({ span, preview }: WidgetProps) {
   const progress = daytime ? (nowMs - rise) / (set - rise) : null;
   const daylight = formatDuration((set - rise) / 1000);
   const countdown = formatCountdown((nextAt - nowMs) / 60_000);
-  const title = `${t("sun.sunrise")} ${formatTime(new Date(rise))} · ${t("sun.sunset")} ${formatTime(new Date(set))} · ${t("sun.daylight", { d: daylight })}`;
+  const title = `${t("sun.sunrise")} ${formatTime(new Date(rise))}  ${t("sun.sunset")} ${formatTime(new Date(set))}  ${t("sun.daylight", { d: daylight })}`;
 
   if (span === "1x1") {
     return (
@@ -192,7 +192,7 @@ export function SunWidget({ span, preview }: WidgetProps) {
             <span className="truncate">{label} {formatTime(new Date(nextAt))}</span>
           </div>
           <div className="truncate lb-muted" style={{ fontSize: "var(--lb-small)" }}>
-            {span === "3x1" ? `${countdown} · ${t("sun.daylight", { d: daylight })}` : countdown}
+            {span === "3x1" ? `${countdown}  ${t("sun.daylight", { d: daylight })}` : countdown}
           </div>
         </div>
       </div>
