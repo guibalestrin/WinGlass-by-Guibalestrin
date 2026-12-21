@@ -38,7 +38,7 @@ export function weatherIcon(code: number | null, isDay = true): LucideIcon {
 }
 
 /** WMO weather code -> short condition label. */
-function conditionKey(code: number | null): TranslationKey {
+export function conditionKey(code: number | null): TranslationKey {
   if (code === null) return "weather.cond.unknown";
   if (code === 0) return "weather.cond.clear";
   if (code === 1) return "weather.cond.mainlyClear";

@@ -1,13 +1,14 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { BatteryCharging, CalendarDays, ChartNoAxesCombined, Clock3, CloudSun, Cpu, Disc3, GripHorizontal, HardDrive, Image as Photo, MemoryStick, Music2, Pause, Play, StickyNote, Timer, Watch, Wifi } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { BatteryCharging, CalendarDays, ChartNoAxesCombined, Clock3, CloudSun, Cpu, Disc3, Trash2, X, Globe2, HardDrive, Image as Photo, MemoryStick, Music2, Pause, Play, StickyNote, Timer, Watch, Wifi } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent, type CSSProperties } from "react";
 import { useI18n } from "../i18n";
-import { useLocalState, useMedia, useNow, usePreview, useProvider, useTelemetry } from "../lib/hooks";
+import { PreviewContext, useSettings, useLocalState, useMedia, useNow, usePreview, useProvider, useTelemetry } from "../lib/hooks";
 import { formatBytesPerSecond, formatTime } from "../lib/format";
 import { useTransport } from "../lib/useTransport";
-import { CARD_PREFIX, readCard, saveCard, type CardKind, type DesktopCard } from "../lib/desktopCards";
+import { errorMessage, subscribe } from "../lib/ipc";
+import { CARD_PREFIX, cardMotion, clampUnit, kinds, readCard, removeCard, saveCard, placeCard, type CardKind, type DesktopCard } from "../lib/desktopCards";
 import { PomodoroWidget, StopwatchWidget } from "../widgets/UtilityWidgets";
-import { weatherIcon } from "../widgets/WeatherWidget";
+import { conditionKey, weatherIcon } from "../widgets/WeatherWidget";
 import type { CalendarData, WeatherData } from "../types/winglass";
 
 export const icons = { stocks: ChartNoAxesCombined, photo: Photo, clock: Clock3, weather: CloudSun, calendar: CalendarDays, notes: StickyNote, music: Disc3, pomodoro: Timer, stopwatch: Watch, cpu: Cpu, ram: MemoryStick, disk: HardDrive, network: Wifi, battery: BatteryCharging };
@@ -63,18 +64,41 @@ function Stats({kind}:{kind:CardKind}) {
 }
 function ClockFace() {
   const {locale}=useI18n(), date=new Date(useNow(1000));
-  return <div className="dw-stat"><small>{date.toLocaleDateString(locale,{weekday:"long"})}</small><strong>{formatTime(date)}</strong><span>{date.toLocaleDateString(locale,{month:"long",day:"numeric"})}</span></div>;
+  const clocks=useSettings()?.worldClocks??[];
+  return <div className="dw-time">
+    <div><strong>{formatTime(date)}</strong>
+      <b>{date.toLocaleDateString(locale,{weekday:"short"}).replace(".","")}</b></div>
+    <span>{date.toLocaleDateString(locale,{month:"long",day:"numeric"})}</span>
+    {clocks.slice(0,3).map(({label,timeZone},i)=>{
+      let time;
+      try{time=date.toLocaleTimeString(locale,{timeZone,hour:"2-digit",minute:"2-digit"});}catch{return null;}
+      return <div key={i} className="dw-zone"><Globe2 size={13}/><span className="truncate">{label}</span><time>{time}</time></div>;
+    })}
+  </div>;
 }
 function WeatherFace() {
-  const { data }=useProvider<WeatherData>("weather"); const {t}=useI18n();
-  if (!data) return <small>{t("desk.unavailable")}</small>;
+  const {data}=useProvider<WeatherData>("weather");
+  const {t}=useI18n();
+  if(!data)return <div className="dw-empty"><CloudSun size={28}/>{t("desk.weather")}<small>{t("desk.unavailable")}</small></div>;
   const Glyph=weatherIcon(data.code,data.isDay);
-  return <div className="dw-stat"><span>{data.city}</span><strong>{data.current == null?"—":Math.round(data.current)+"°"} <Glyph size={26}/></strong><small>↑ {data.high??"—"}°　↓ {data.low??"—"}°</small></div>;
+  return <div className="dw-sky" data-day={data.isDay}>
+    <div><span className="truncate">{data.city}</span><Glyph size={25}/></div>
+    <strong>{data.current==null?"—":Math.round(data.current)+"°"}</strong>
+    <div><span className="truncate">{t(conditionKey(data.code))}</span>{(data.high!=null||data.low!=null)&&<small>{data.high!=null&&`↑ ${Math.round(data.high)}°`}　{data.low!=null&&`↓ ${Math.round(data.low)}°`}</small>}</div>
+  </div>;
 }
 function Agenda() {
   const {data}=useProvider<CalendarData>("calendar"), {t,locale}=useI18n(), now=useNow(60000);
-  const entries=data?.events.filter(e=>new Date(e.end).getTime()>now).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,4);
-  return <div className="dw-agenda"><strong>{new Date(now).toLocaleDateString(locale,{day:"numeric",month:"short"})}</strong>{entries?.length ? entries.map(e=><p key={e.uid+e.start}><small>{new Date(e.start).toLocaleDateString(locale,{weekday:"short"})} {e.allDay?"":formatTime(new Date(e.start))}</small>{e.title}</p>) : <small>{t("calendar.noMore")}</small>}</div>;
+  const date=new Date(now);
+  const entries=data?.events.filter(e=>new Date(e.end).getTime()>now).sort((a,b)=>new Date(a.start).getTime()-new Date(b.start).getTime()).slice(0,4);
+  return <div className="dw-agenda">
+    <div className="dw-date"><strong>{date.getDate()}</strong><div>{date.toLocaleDateString(locale,{weekday:"short"}).replace(".","")}<small>{date.toLocaleDateString(locale,{month:"short"}).replace(".","")}</small></div></div>
+    <div className="dw-week">{Array.from({length:7},(_,i)=>{
+      const d=new Date(now);d.setDate(date.getDate()-(date.getDay()+6)%7+i);
+      return <span key={i} data-today={date.getDate()===d.getDate()}>{d.toLocaleDateString(locale,{weekday:"narrow"})}<b>{d.getDate()}</b></span>;
+    })}</div>
+    <div className="dw-events">{entries?.length ? entries.map(e=><p key={e.uid+e.start} className="truncate"><small>{new Date(e.start).toLocaleDateString(locale,{weekday:"short"})} {e.allDay?"":formatTime(new Date(e.start))}</small>{e.title}</p>) : <small>{t("calendar.noMore")}</small>}</div>
+  </div>;
 }
 function Notes({card}:{card:DesktopCard}) {
   const {t}=useI18n(), preview=usePreview();
@@ -85,7 +109,7 @@ function MusicFace() {
   const media=useMedia(), {t}=useI18n(), preview=usePreview();
   const [error,setError]=useState("");
   const {run,playing}=useTransport(media,setError);
-  return <div className="dw-media">{media.thumbnail ? <img src={media.thumbnail} alt="" /> : <Music2/>}<span><b>{media.title||t("media.notPlaying")}</b><small>{error||media.artist}</small></span><button disabled={preview||!media.available} onClick={()=>run("toggle")} aria-label={t(playing?"common.pause":"common.play")}>{playing?<Pause/>:<Play/>}</button></div>;
+  return <div className="dw-media" data-playing={playing}>{media.thumbnail&&<img className="dw-wash" src={media.thumbnail} alt="" draggable={false}/>}<div className="dw-record">{media.thumbnail ? <img src={media.thumbnail} alt="" draggable={false}/> : <Music2/>}</div><span><b>{media.title||t("media.notPlaying")}</b><small>{error||media.artist}</small></span><button disabled={preview||!media.available} onClick={()=>run("toggle")} aria-label={t(playing?"common.pause":"common.play")}>{playing?<Pause/>:<Play/>}</button></div>;
 }
 export function DesktopFace({card}:{card:DesktopCard}) {
   const {t}=useI18n(), preview=usePreview(), Icon=icons[card.kind];
@@ -93,7 +117,7 @@ export function DesktopFace({card}:{card:DesktopCard}) {
   let body;
   switch(card.kind) {
     case "stocks": body=<Stocks card={card}/>;break;
-    case "photo": body=card.photo ? <img className="dw-picture" src={convertFileSrc(card.photo,"wgmedia")} alt={t("desk.photo")} /> : <div className="dw-landscape"><Photo/></div>;break;
+    case "photo": body=card.photo ? <img draggable={false} className="dw-picture" src={convertFileSrc(card.photo,"wgmedia")} alt={t("desk.photo")} /> : <div className="dw-landscape"><Photo/></div>;break;
     case "clock": body=<ClockFace/>;break;
     case "weather": body=<WeatherFace/>;break;
     case "calendar": body=<Agenda/>;break;
@@ -104,22 +128,140 @@ export function DesktopFace({card}:{card:DesktopCard}) {
     default: body=<Stats kind={card.kind}/>;
   }
   return <article className="dw-card" data-size={card.size} data-kind={card.kind} style={{"--dw-accent":colors[card.kind]} as CSSProperties}>
-    <header><Icon size={15}/>{t(`desk.${card.kind}`)}</header>{body}
+    {!(["clock","weather","calendar","music","photo"] as CardKind[]).includes(card.kind)&&
+      <header><Icon size={15}/><span className="truncate">{t(`desk.${card.kind}`)}</span></header>}
+    {body}
   </article>;
 }
+
+type Drag = {
+  pointer:number; startX:number; startY:number; card:DesktopCard;
+  move:ReturnType<typeof cardMotion>; active:boolean;
+};
+
 export function DesktopCardWindow(){
-  const id=new URLSearchParams(location.search).get("id")??"";
-  const [card,setCard]=useState(()=>readCard(id)), [error,setError]=useState("");
-  const origin=useRef<{x:number;y:number}|null>(null);
+  const params=new URLSearchParams(location.search);
+  const id=params.get("id")??"";
+  const preview=kinds.find(k=>k===params.get("preview"));
+  if(preview)return <DragPreview id={id} kind={preview} size={params.get("size")}/>;
+  return <PlacedWidget id={id}/>;
+}
+
+function DragPreview({id,kind,size}:{id:string;kind:CardKind;size:string|null}){
+  useEffect(()=>{
+    // If the source webview closes mid-drag, never leave a floating preview behind.
+    const timer=setTimeout(()=>void invoke("desktop_card",{id,size,preview:kind,x:0,y:0,remove:true,motion:false,photo:null}),30000);
+    return ()=>clearTimeout(timer);
+  },[id,kind,size]);
+  return <div className="dw-ghost">
+    <PreviewContext.Provider value={true}>
+      <DesktopFace card={{id,kind,size:size==="s"||size==="l"?size:"m",x:0,y:0,symbols:["AAPL","NVDA"]}}/>
+    </PreviewContext.Provider>
+  </div>;
+}
+
+function PlacedWidget({id}:{id:string}){
   const {t}=useI18n();
-  useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===CARD_PREFIX+id)setCard(readCard(id));};window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);},[id]);
+  const [card,setCard]=useState(()=>readCard(id));
+  const [error,setError]=useState("");
+  const [confirm,setConfirm]=useState(false);
+  const [phase,setPhase]=useState<"idle"|"move"|"drop"|"exit">("idle");
+  const drag=useRef<Drag|null>(null);
+  const busy=useRef(false);
+  const host=useRef<HTMLDivElement>(null);
+
+  function update(d:Drag,x:number,y:number){
+    const dx=x-d.startX,dy=y-d.startY;
+    if(!d.active&&Math.hypot(dx,dy)<3)return null;
+    if(!d.active){d.active=true;setPhase("move");setError("");}
+    return {...d.card,
+      x:clampUnit(d.card.x+dx/Math.max(1,screen.availWidth-innerWidth)),
+      y:clampUnit(d.card.y+dy/Math.max(1,screen.availHeight-innerHeight))};
+  }
+
+  async function finish(event?:PointerEvent<HTMLDivElement>){
+    const d=drag.current;
+    if(!d||(event&&event.pointerId!==d.pointer))return;
+    drag.current=null;
+    const final=event?update(d,event.screenX,event.screenY):null;
+    busy.current=true;
+    try{
+      await d.move.stop();
+      if(!d.active)return;
+      setPhase("drop");
+      const latest=readCard(id);
+      if(!latest)return;
+      if(!final){await placeCard(latest);return;}
+      const next={...latest,x:final.x,y:final.y};
+      await saveCard(next);
+      setCard(next);
+    }catch(e){
+      setError(errorMessage(e));
+      const previous=readCard(id);
+      if(previous)await placeCard(previous).catch(()=>{});
+    }finally{busy.current=false;}
+  }
+
+  function ask(){
+    if(!busy.current&&!drag.current){setError("");setConfirm(true);}
+  }
+  useEffect(()=>{
+    const sync=(e:StorageEvent)=>{if(e.key===CARD_PREFIX+id)setCard(readCard(id));};
+    const cancel=()=>{void finish();setConfirm(false);};
+    const keys=(e:KeyboardEvent)=>{
+      if(e.key==="Escape")cancel();
+      if(e.key==="Delete"&&!(e.target as HTMLElement)?.closest?.("textarea,input,[contenteditable=true]"))ask();
+    };
+    const off=subscribe("desktop:remove-request",ask);
+    window.addEventListener("storage",sync);
+    window.addEventListener("blur",cancel);
+    window.addEventListener("keydown",keys);
+    return ()=>{
+      off();window.removeEventListener("storage",sync);
+      window.removeEventListener("blur",cancel);
+      window.removeEventListener("keydown",keys);
+      void drag.current?.move.stop();
+    };
+  },[id]);
+  async function remove(){
+    if(!card||busy.current)return;
+    busy.current=true;
+    setPhase("exit");
+    try{
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)await new Promise(resolve=>setTimeout(resolve,145));
+      await removeCard(card);
+      setCard(null);
+    }catch(e){setPhase("idle");setConfirm(false);setError(errorMessage(e));}
+    finally{busy.current=false;}
+  }
   if(!card)return null;
-  return <div className="dw-host"><DesktopFace card={card}/><button className="dw-move" aria-label={t("desk.move")} title={t("desk.move")}
-    onPointerDown={e=>{origin.current={x:e.screenX,y:e.screenY};e.currentTarget.setPointerCapture(e.pointerId);}}
-    onPointerCancel={()=>{origin.current=null;}}
-    onPointerUp={e=>{const start=origin.current;origin.current=null;if(!start)return;
-      const clamp=(n:number)=>Math.min(1,Math.max(0,n));
-      const next={...card,x:clamp(card.x+(e.screenX-start.x)/Math.max(1,screen.availWidth-innerWidth)),y:clamp(card.y+(e.screenY-start.y)/Math.max(1,screen.availHeight-innerHeight))};
-      void saveCard(next).then(()=>{setCard(next);setError("");}).catch(err=>setError(String(err)));
-    }}><GripHorizontal size={17}/></button>{error&&<small role="alert">{error}</small>}</div>;
+  return <div ref={host} className="dw-host" data-phase={phase} data-confirm={confirm} tabIndex={0}
+    aria-label={t(`desk.${card.kind}`)} aria-description={t("desk.tip")}
+    onContextMenu={e=>{if(!(e.target as Element).closest("textarea,input")){e.preventDefault();ask();}}}
+    onPointerDown={e=>{
+      if(confirm||busy.current||drag.current||!e.isPrimary||e.button!==0||
+        (e.target as Element).closest("button,input,textarea,select,a,[contenteditable=true]"))return;
+      e.preventDefault();
+      e.currentTarget.focus({preventScroll:true});
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current={pointer:e.pointerId,startX:e.screenX,startY:e.screenY,card,active:false,move:cardMotion(card.id,card.size)};
+    }}
+    onPointerMove={e=>{
+      const d=drag.current;
+      if(!d||d.pointer!==e.pointerId)return;
+      const next=update(d,e.screenX,e.screenY);
+      if(next)d.move.move(next);
+    }}
+    onPointerUp={e=>void finish(e)}
+    onPointerCancel={()=>void finish()} onLostPointerCapture={()=>void finish()}
+    onAnimationEnd={e=>{if(phase==="drop"&&e.animationName==="dw-land")setPhase("idle");}}>
+    <DesktopFace card={card}/>
+    {!confirm&&<button className="dw-remove" title={t("desk.remove")} aria-label={t("desk.remove")} onClick={ask}><X size={14}/></button>}
+    {confirm&&<div className="dw-confirm" role="alertdialog" aria-label={t("desk.confirm")}>
+      <strong>{t("desk.confirm")}</strong>
+      <button disabled={phase==="exit"} onClick={()=>void remove()}><Trash2 size={14}/>{t("common.remove")}</button>
+      <button autoFocus disabled={phase==="exit"} onClick={()=>{setConfirm(false);host.current?.focus();}}>{t("desk.cancel")}</button>
+    </div>}
+    {error&&<button role="alert" onClick={()=>setError("")}>{error}</button>}
+  </div>;
 }

@@ -2,7 +2,7 @@
 // `dock` lives for the whole session; `toast` (first toast .. last fade), `picker`, `settings` and `setup` are created on demand
 // by the backend and destroyed when closed (see window_manager::open_modal).
 
-import { desktopCards, placeCard } from "./lib/desktopCards";
+import { desktopCards, placeCard, readCard } from "./lib/desktopCards";
 import { useHub } from "./engine/DataHub";
 import { isExtraDock } from "./lib/ipc";
 import { lazy, useRef, Suspense, useEffect } from "react";
@@ -68,7 +68,9 @@ function DockWindow() {
     async function restore() {
       for (const card of desktopCards()) {
         if (!active) break;
-        await placeCard(card).catch(e => console.warn("[WinGlass] desktop widget", e));
+        const current=readCard(card.id);
+        if(!current)continue;
+        await placeCard(current).catch(e => console.warn("[WinGlass] desktop widget", e));
       }
     }
     void restore();

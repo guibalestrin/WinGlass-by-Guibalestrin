@@ -313,6 +313,12 @@ pub fn run() {
         ])
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
+                if window.label().starts_with("desktop-") {
+                    // Alt+F4 on a card is not a quit request for the dock.
+                    api.prevent_close();
+                    let _ = window.app_handle().emit_to(window.label(), "desktop:remove-request", ());
+                    return;
+                }
                 if window.label() == "clipboard" {
                     api.prevent_close();
                     let _ = window_manager::close_modal(window.app_handle(), "clipboard");
@@ -330,7 +336,7 @@ pub fn run() {
             WindowEvent::Moved(_) | WindowEvent::Resized(_) if window.label() == "settings" => window_manager::track_panel(window),
             WindowEvent::Destroyed if window.label() == "toast" => window_manager::on_toast_destroyed(window.app_handle()),
             WindowEvent::Destroyed => {
-                if window_manager::modal_spec(window.label(), Lang::En).is_some() {
+                if window.label().starts_with("desktop-") || window_manager::modal_spec(window.label(), Lang::En).is_some() {
                     window_manager::on_modal_destroyed(window.label());
                 }
             }

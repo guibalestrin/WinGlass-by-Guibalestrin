@@ -267,6 +267,7 @@ export interface AppEvents {
   "miniplayer:detach": null;
   /** A lone Windows key press (backend `win_key`): the main dock's Search widget takes the keyboard. */
   "desktop:restore": null;
+  "desktop:remove-request": null;
   "search:open": null;
 }
 
