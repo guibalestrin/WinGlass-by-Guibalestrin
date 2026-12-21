@@ -246,6 +246,7 @@ export interface AppEvents {
   "account:connected": AccountStatus;
   "glass:frame": number;
   "glass:panel": number;
+  "glass:island": number;
   "apps:foreground": number;
   /** A volume arrived or was removed (USB widget re-lists). */
   "usb:changed": null;

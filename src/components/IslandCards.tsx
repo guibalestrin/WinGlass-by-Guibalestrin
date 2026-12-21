@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { useI18n } from "../i18n";
 import { kinds, saveCard, type CardSize, type CardKind } from "../lib/desktopCards";
-import { icons } from "./DesktopWidgets";
+import { colors, icons } from "./DesktopWidgets";
 import { errorMessage } from "../lib/ipc";
 
 type Point = {x:number;y:number};
@@ -47,7 +47,7 @@ function Tile({kind,report}:{kind:CardKind;report:(s:string)=>void}){
     }catch(e){report(errorMessage(e));}
   }
   return <button {...handlers} data-moving={dragging} onClick={e=>{if(e.detail===0||!suppressClick.current)void add({x:.06,y:.1});}}>
-    <Icon size={17}/>{t(`desk.${kind}`)}
+    <Icon size={19} color={colors[kind]}/>{t(`desk.${kind}`)}
   </button>;
 }
 export function IslandCards(){

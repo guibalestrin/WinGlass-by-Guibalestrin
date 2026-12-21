@@ -60,7 +60,7 @@ function useThemeSync(): void {
 }
 
 function DockWindow() {
-  const island = useHub(s => !!s.settings?.musicIsland && !s.fullscreenApp && !s.settings.doNotDisturb);
+  const island = useHub(s => !!s.settings?.musicIsland && !s.fullscreenApp);
   const monitor = useSettings()?.monitor;
   useEffect(() => {
     if (isExtraDock || monitor === undefined) return;

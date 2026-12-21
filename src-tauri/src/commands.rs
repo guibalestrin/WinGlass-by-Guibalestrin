@@ -42,6 +42,11 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 #[tauri::command]
 pub fn update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<Settings, String> {
     let previous = state.settings.read().clone();
+    let mut settings = settings;
+    if settings.music_island {
+        settings.taskbar_mode = "completely_hidden".into();
+        if !previous.music_island { settings.auto_hide_dock = false; }
+    }
     settings.save(&state.db)?;
     *state.settings.write() = settings.clone();
 
@@ -126,6 +131,7 @@ pub fn set_taskbar_mode(app: AppHandle, state: State<'_, AppState>, mode: String
     let parsed = TaskbarMode::parse(&mode);
     let settings = {
         let mut settings = state.settings.write();
+        if mode != "completely_hidden" { settings.music_island = false; }
         settings.taskbar_mode = mode;
         settings.save(&state.db)?;
         settings.clone()

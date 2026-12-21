@@ -11,7 +11,7 @@ import { weatherIcon } from "../widgets/WeatherWidget";
 import type { CalendarData, WeatherData } from "../types/winglass";
 
 export const icons = { stocks: ChartNoAxesCombined, photo: Photo, clock: Clock3, weather: CloudSun, calendar: CalendarDays, notes: StickyNote, music: Disc3, pomodoro: Timer, stopwatch: Watch, cpu: Cpu, ram: MemoryStick, disk: HardDrive, network: Wifi, battery: BatteryCharging };
-const colors: Record<CardKind, string> = { stocks:"#74e6b2", photo:"#d5a9ea", clock:"#ffcc92", weather:"#a5ddff", calendar:"#ff958d", notes:"#f6d57e", music:"#f7a7bd", pomodoro:"#f79d8d", stopwatch:"#ffbd77", cpu:"#8de4d1", ram:"#b9aefa", disk:"#8ac3ff", network:"#8edff1", battery:"#9fe398" };
+export const colors: Record<CardKind, string> = { stocks:"#74e6b2", photo:"#d5a9ea", clock:"#ffcc92", weather:"#a5ddff", calendar:"#ff958d", notes:"#f6d57e", music:"#f7a7bd", pomodoro:"#f79d8d", stopwatch:"#ffbd77", cpu:"#8de4d1", ram:"#b9aefa", disk:"#8ac3ff", network:"#8edff1", battery:"#9fe398" };
 
 function Trace({ values, color }: { values: number[]; color: string }) {
   if (values.length < 2) return null;

@@ -76,6 +76,10 @@ static WAKE: Lazy<(Mutex<()>, Condvar)> = Lazy::new(|| (Mutex::new(()), Condvar:
 static DOCK_HWND: AtomicIsize = AtomicIsize::new(0);
 
 /// Settings window ("panel"): its screen rect, its latest frame, and whether it needs a full frame.
+// Island uses the same DXGI session, but never borrows the Settings/clipboard frame.
+static ISLAND_RECT: Lazy<Mutex<Option<RECT>>> = Lazy::new(|| Mutex::new(None));
+static ISLAND: Lazy<Mutex<FrameBuffer>> = Lazy::new(|| Mutex::new(FrameBuffer::empty()));
+static ISLAND_FORCE: AtomicBool = AtomicBool::new(false);
 static PANEL_RECT: Lazy<Mutex<Option<RECT>>> = Lazy::new(|| Mutex::new(None));
 static PANEL: Lazy<Mutex<FrameBuffer>> = Lazy::new(|| Mutex::new(FrameBuffer::empty()));
 static PANEL_FORCE: AtomicBool = AtomicBool::new(true);
@@ -111,6 +115,29 @@ pub fn with_latest<T>(f: impl FnOnce(&FrameBuffer) -> T) -> Option<T> {
 pub fn with_panel<T>(f: impl FnOnce(&FrameBuffer) -> T) -> Option<T> {
     let frame = PANEL.lock();
     (frame.seq != 0).then(|| f(&frame))
+}
+
+pub fn with_island<T>(f: impl FnOnce(&FrameBuffer) -> T) -> Option<T> {
+    let frame = ISLAND.lock();
+    (frame.seq > 0).then(|| f(&frame))
+}
+
+pub fn set_island(hwnd: isize, rect: Option<RECT>) {
+    let mut target = rect.filter(|_| live_supported());
+    if hwnd != 0 && live_supported() {
+        let affinity = if target.is_some() { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+        if unsafe { SetWindowDisplayAffinity(HWND(hwnd as *mut core::ffi::c_void), affinity) }.is_err() {
+            target = None;
+        }
+    }
+    {
+        let mut active = ISLAND_RECT.lock();
+        if *active == target { return; }
+        *active = target;
+        *ISLAND.lock() = FrameBuffer::empty();
+        ISLAND_FORCE.store(target.is_some(), Ordering::SeqCst);
+    }
+    wake();
 }
 
 pub fn status() -> String {
@@ -292,8 +319,8 @@ struct Capture {
     context: ID3D11DeviceContext,
     duplication: IDXGIOutputDuplication,
     desktop: RECT,
-    /// One reused staging texture per region (0 = dock, 1 = Settings window).
-    staging: [Option<(ID3D11Texture2D, u32, u32)>; 2],
+    /// One reused staging texture per region (0 = dock, 1 = Settings window, 2 = expanded island).
+    staging: [Option<(ID3D11Texture2D, u32, u32)>; 3],
     metadata: Vec<u8>,
     /// Settings frame being built; swapped with the published buffer (no per-frame allocation).
     scratch: Vec<u8>,
@@ -354,7 +381,7 @@ impl Capture {
             let device = device.ok_or("no D3D11 device")?;
             let context = context.ok_or("no D3D11 context")?;
             let duplication = output.DuplicateOutput(&device).map_err(|e| format!("DuplicateOutput: {e}"))?;
-            Ok(Capture { device, context, duplication, desktop: desc.DesktopCoordinates, staging: [None, None], metadata: Vec::new(), scratch: Vec::new() })
+            Ok(Capture { device, context, duplication, desktop: desc.DesktopCoordinates, staging: [None, None, None], metadata: Vec::new(), scratch: Vec::new() })
         }
     }
 
@@ -483,10 +510,10 @@ impl Capture {
     /// The Settings region, downsampled to RGBA into `PANEL` with its mean luminance. `pointer` (output-
     /// local px): a baked-in cursor to paint over. `inner` is in full-resolution window px. `None` when
     /// the pixels match the published frame.
-    fn read_panel(&mut self, frame_tex: &ID3D11Texture2D, local: &RECT, inner: [u32; 4], pointer: Option<(i32, i32)>) -> Result<Option<u64>, String> {
+    fn read_panel(&mut self, island: bool, frame_tex: &ID3D11Texture2D, local: &RECT, inner: [u32; 4], pointer: Option<(i32, i32)>) -> Result<Option<u64>, String> {
         let w = (local.right - local.left) as u32;
         let h = (local.bottom - local.top) as u32;
-        let staging = self.staging_for(1, w, h)?;
+        let staging = self.staging_for(if island { 2 } else { 1 }, w, h)?;
         let region = D3D11_BOX { left: local.left as u32, top: local.top as u32, front: 0, right: local.right as u32, bottom: local.bottom as u32, back: 1 };
         let (w2, h2) = (w as usize / PANEL_SCALE, h as usize / PANEL_SCALE);
         if w2 == 0 || h2 == 0 {
@@ -508,7 +535,7 @@ impl Capture {
             fill_from_above(&mut self.scratch, w2, h2, ((lx + x0) / s, (ly + y0) / s, (lx + x1) / s, (ly + y1) / s));
         }
         let inner = inner.map(|v| v / PANEL_SCALE as u32);
-        let mut frame = PANEL.lock();
+        let mut frame = if island { ISLAND.lock() } else { PANEL.lock() };
         if frame.seq != 0 && frame.width as usize == w2 && frame.height as usize == h2 && frame.inner == inner && frame.bgra == self.scratch {
             return Ok(None);
         }
@@ -588,16 +615,19 @@ pub fn start(app: AppHandle) {
         .name("winglass-dxgi".into())
         .spawn(move || {
             let mut capture: Option<Capture> = None;
+            let mut last_island = Instant::now() - PANEL_MIN_INTERVAL;
+            let mut island_dirty = false;
             let mut last_panel = Instant::now() - PANEL_MIN_INTERVAL;
             let mut black_frames = 0u32;
             loop {
                 let (dock, panel) = targets();
-                let Some(anchor) = dock.or(panel) else {
+                let island = *ISLAND_RECT.lock();
+                let Some(anchor) = dock.or(panel).or(island) else {
                     // Fully paused: release the duplication + device and park until woken.
                     capture = None;
                     set_status(if PAUSED.load(Ordering::SeqCst) && ENABLED.load(Ordering::SeqCst) { "paused (fullscreen)" } else { "idle" });
                     let mut guard = WAKE.0.lock();
-                    if targets() == (None, None) {
+                    if targets() == (None, None) && ISLAND_RECT.lock().is_none() {
                         WAKE.1.wait_for(&mut guard, PARK_TIMEOUT);
                     }
                     continue;
@@ -617,6 +647,7 @@ pub fn start(app: AppHandle) {
                             capture = Some(c);
                             FORCE_FULL.store(true, Ordering::SeqCst);
                             PANEL_FORCE.store(true, Ordering::SeqCst);
+                            ISLAND_FORCE.store(true, Ordering::SeqCst);
                             set_status("running");
                         }
                         Err(err) => {
@@ -632,7 +663,8 @@ pub fn start(app: AppHandle) {
                 let dock_region = dock.and_then(|rect| Some((cap.local_rect(&inflate(&rect, BLUR_MARGIN))?, cap.local_rect(&rect)?)));
                 // Settings: exactly its own rect (clamped to this output).
                 let panel_region = panel.and_then(|rect| cap.local_rect(&rect).map(|local| (local, rect)));
-                if dock_region.is_none() && panel_region.is_none() {
+                let island_region = island.and_then(|rect| cap.local_rect(&rect).map(|local| (local, rect)));
+                if dock_region.is_none() && panel_region.is_none() && island_region.is_none() {
                     std::thread::sleep(Duration::from_millis(200));
                     continue;
                 }
@@ -650,7 +682,8 @@ pub fn start(app: AppHandle) {
                     continue;
                 }
                 let panel_force = panel_region.is_some() && PANEL_FORCE.load(Ordering::SeqCst);
-                let forced = dock_force || panel_force;
+                let island_force = island_region.is_some() && ISLAND_FORCE.load(Ordering::SeqCst);
+                let forced = dock_force || panel_force || island_force;
                 let timeout = if forced { 100 } else { ACQUIRE_TIMEOUT_MS };
                 match unsafe { cap.duplication.AcquireNextFrame(timeout, &mut info, &mut resource) } {
                     Ok(()) => {}
@@ -711,7 +744,7 @@ pub fn start(app: AppHandle) {
                         // `inner` = where the captured (output-clamped) area sits inside the window.
                         let screen = RECT { left: local.left + cap.desktop.left, top: local.top + cap.desktop.top, right: local.right + cap.desktop.left, bottom: local.bottom + cap.desktop.top };
                         let baked = pointer.map(|(x, y)| (x - cap.desktop.left, y - cap.desktop.top));
-                        match cap.read_panel(texture, &local, inner_rect(&rect, &screen), baked) {
+                        match cap.read_panel(false, texture, &local, inner_rect(&rect, &screen), baked) {
                             Ok(seq) => {
                                 PANEL_FORCE.store(false, Ordering::SeqCst);
                                 PANEL_PENDING.store(false, Ordering::SeqCst);
@@ -722,6 +755,26 @@ pub fn start(app: AppHandle) {
                                 }
                             }
                             Err(err) => set_status(&format!("error: {err}")),
+                        }
+                    }
+                }
+                if let (Some(texture), Some((local, rect))) = (texture.as_ref(), island_region) {
+                    island_dirty |= presented && cap.region_changed(&info, &local);
+                    if island_force || (island_dirty && last_island.elapsed() >= PANEL_MIN_INTERVAL) {
+                        let screen = RECT { left: local.left + cap.desktop.left, top: local.top + cap.desktop.top,
+                            right: local.right + cap.desktop.left, bottom: local.bottom + cap.desktop.top };
+                        let cursor = cursor_pos().filter(|&(x,y)| contains_point(&rect,x,y))
+                            .map(|(x,y)| (x-cap.desktop.left, y-cap.desktop.top));
+                        let result = cap.read_panel(true, texture, &local, inner_rect(&rect, &screen), cursor);
+                        let active = ISLAND_RECT.lock();
+                        if *active == Some(rect) {
+                            ISLAND_FORCE.store(false, Ordering::SeqCst);
+                            island_dirty = false;
+                            last_island = Instant::now();
+                            drop(active);
+                            if let Ok(Some(seq)) = result { let _ = app.emit_to("music-island", "glass:island", seq); }
+                        } else {
+                            *ISLAND.lock() = FrameBuffer::empty();
                         }
                     }
                 }

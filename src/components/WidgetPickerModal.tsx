@@ -87,7 +87,8 @@ function WidgetTile(props: { def: WidgetDefinition; count: number; onAdd: (span:
 export function WidgetPickerModal() {
   const i18n = useI18n();
   const { t } = i18n;
-  const [desktop,setDesktop]=useState(false);
+  const [desktop,setDesktop]=useState(()=>new URLSearchParams(location.search).get("tab")==="desktop");
+  useEffect(()=>subscribe("settings:navigate",tab=>setDesktop(tab==="desktop")),[]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<WidgetCategory | "All">("All");
   const [layout, setLayout] = useState<LayoutItem[]>([]);

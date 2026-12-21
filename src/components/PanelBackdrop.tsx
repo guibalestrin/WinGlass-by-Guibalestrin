@@ -14,7 +14,7 @@ import { subscribe } from "../lib/ipc";
 export type BackdropState = "pending" | "live" | "none";
 
 /** `glass://capture?panel=1`, resolved lazily: convertFileSrc throws until the Tauri bridge exists. */
-const panelUrl = () => `${convertFileSrc("capture", "glass")}?panel=1`;
+const panelUrl = (island?:boolean) => `${convertFileSrc("capture", "glass")}?${island?"island":"panel"}=1`;
 /** No frame this long after opening or moving: fall back to solid smoked glass. */
 const FRAME_TIMEOUT_MS = 900;
 
@@ -26,7 +26,7 @@ export function smokeFor(luminance: number): { dim: number; veil: number } {
   return { dim, veil };
 }
 
-export function PanelBackdrop(props: { onState: (state: BackdropState) => void; enabled?: boolean }) {
+export function PanelBackdrop(props: { onState: (state: BackdropState) => void; enabled?: boolean; island?:boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const report = useRef(props.onState);
   report.current = props.onState;
@@ -59,7 +59,7 @@ export function PanelBackdrop(props: { onState: (state: BackdropState) => void; 
       inflight = true;
       const seq = wanted;
       try {
-        const resp = await fetch(`${panelUrl()}&t=${seq}`, { cache: "no-store" });
+        const resp = await fetch(`${panelUrl(props.island)}&t=${seq}`, { cache: "no-store" });
         if (resp.status === 200) {
           const w = Number(resp.headers.get("X-Width"));
           const h = Number(resp.headers.get("X-Height"));
@@ -92,7 +92,7 @@ export function PanelBackdrop(props: { onState: (state: BackdropState) => void; 
       }
     };
 
-    const off = subscribe("glass:panel", (seq) => {
+    const off = subscribe(props.island?"glass:island":"glass:panel", (seq) => {
       wanted = seq;
       void pull();
     });
@@ -111,7 +111,7 @@ export function PanelBackdrop(props: { onState: (state: BackdropState) => void; 
       off();
       void offMoved?.then((unlisten) => unlisten()).catch(() => undefined);
     };
-  }, [props.enabled]);
+  }, [props.enabled,props.island]);
 
   return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }

@@ -54,6 +54,7 @@ fn emergency_restore(app: &AppHandle) {
     {
         let mut settings = state.settings.write();
         settings.taskbar_mode = "native".into();
+        settings.music_island = false;
         settings.position = "bottom".into();
         settings.monitor = None;
         let _ = settings.save(&state.db);
@@ -179,7 +180,8 @@ pub fn run() {
         })
         .register_asynchronous_uri_scheme_protocol("glass", |_ctx, request, responder| {
             let panel = request.uri().query().is_some_and(|q| q.split('&').any(|p| p == "panel=1"));
-            responder.respond(graphics::capture_response(panel));
+            let island = request.uri().query().is_some_and(|q| q.split('&').any(|p| p == "island=1"));
+            responder.respond(graphics::capture_response(panel, island));
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,

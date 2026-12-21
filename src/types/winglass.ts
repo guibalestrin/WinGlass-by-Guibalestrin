@@ -117,6 +117,9 @@ export interface Settings {
   /** « Ambiance Musique »: soft glow tinted by the playing track's cover art. */
   musicAmbiance: boolean;
   musicIsland?: boolean;
+  islandHome?: string;
+  islandClock?: boolean;
+  islandCollapse?: boolean;
   shiftSnap?: boolean;
   /** « Effet de bulle »: the capsule swells under the cursor (every theme). */
   glassBulge: boolean;

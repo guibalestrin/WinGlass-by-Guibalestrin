@@ -58,6 +58,7 @@ export function LiveIsland({ position }: { position: DockPosition }) {
       .then((d) => (drives = d.map((x) => x.id)))
       .catch(() => undefined);
     const offMedia = subscribe("media:state", (m) => {
+      if (getHub().settings?.musicIsland) return;
       if (!m.available || m.status !== "Playing" || !m.title) return;
       const key = `${m.title}\u0000${m.artist}`;
       const first = track === undefined;

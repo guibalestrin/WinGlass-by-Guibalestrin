@@ -56,7 +56,7 @@ function ensureStarted(): void {
   });
 }
 
-function useAudio(): AudioState {
+export function useAudio(): AudioState {
   ensureStarted();
   return useSyncExternalStore(
     (l) => {

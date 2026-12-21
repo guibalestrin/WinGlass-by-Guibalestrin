@@ -115,7 +115,7 @@ impl Default for ProviderConfig {
 pub const DEFAULT_FROST_LEVEL: f64 = 0.2;
 
 /// Current settings document revision.
-pub const SCHEMA: u32 = 8;
+pub const SCHEMA: u32 = 9;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -164,6 +164,9 @@ pub struct Settings {
     /// « Ambiance Musique »: soft glow tinted by the playing track's cover art.
     pub shift_snap: bool,
     pub music_island: bool,
+    pub island_home: String,
+    pub island_clock: bool,
+    pub island_collapse: bool,
     pub music_ambiance: bool,
     /// « Effet de bulle »: the capsule swells under the cursor (shader droplet + icon room).
     pub glass_bulge: bool,
@@ -218,7 +221,7 @@ impl Default for Settings {
             taskbar_mode: "completely_hidden".into(),
             hide_on_fullscreen: true,
             fullscreen_dwell_reveal: false,
-            auto_hide_dock: true,
+            auto_hide_dock: false,
             dock_all_monitors: true,
             macos_window_animation: true,
             window_animation_style: "genie".into(),
@@ -238,7 +241,10 @@ impl Default for Settings {
             glass_frost_level: DEFAULT_FROST_LEVEL,
             clear_mode: false,
             shift_snap: false,
-            music_island: false,
+            music_island: true,
+            island_home: "auto".into(),
+            island_clock: true,
+            island_collapse: true,
             music_ambiance: false,
             glass_bulge: true,
             capture_visible: false,
@@ -329,6 +335,14 @@ impl Settings {
             // This dock replaces Start search by default. A later explicit opt-out is preserved.
             settings.win_key_search = true;
         }
+        // Install the paired layout once. Later explicit choices and emergency recovery persist.
+        if stored == 8 {
+            settings.music_island = true;
+            settings.auto_hide_dock = false;
+            settings.taskbar_mode = "completely_hidden".into();
+        } else if settings.taskbar_mode != "completely_hidden" {
+            settings.music_island = false;
+        }
         settings.glass_frost_level = if settings.glass_frost_level.is_finite() { settings.glass_frost_level.clamp(0.0, 1.0) } else { DEFAULT_FROST_LEVEL };
         settings.dock_radius = if settings.dock_radius.is_finite() { settings.dock_radius.clamp(8.0, 34.0) } else { 22.0 };
         settings.glass_refraction = if settings.glass_refraction.is_finite() { settings.glass_refraction.clamp(0.5, 2.0) } else { 1.0 };
@@ -360,6 +374,18 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::{DEFAULT_FROST_LEVEL, Settings};
+
+    #[test]
+    fn paired_layout_migrates_once() {
+        let (mut s, changed) = Settings::parse(r#"{"schema":8,"taskbarMode":"auto_hide","musicIsland":false,"autoHideDock":true}"#);
+        assert!(changed && s.music_island && !s.auto_hide_dock);
+        assert_eq!(s.taskbar_mode, "completely_hidden");
+        s.music_island = false;
+        s.taskbar_mode = "native".into();
+        let (s, changed) = Settings::parse(&serde_json::to_string(&s).unwrap());
+        assert!(!changed && !s.music_island);
+        assert_eq!(s.taskbar_mode, "native");
+    }
 
     #[test]
     fn windows_key_search_is_enabled_once_and_can_still_be_disabled() {
@@ -463,7 +489,7 @@ mod tests {
         let (s, _) = Settings::parse(r#"{"schema":5,"glassFrostLevel":0.45}"#);
         assert_eq!(s.glass_frost_level, 0.45);
         // A current document keeps its level (clamped) and theme.
-        let (s, changed) = Settings::parse(r#"{"schema":8,"theme":"midnight","glassFrostLevel":3.0}"#);
+        let (s, changed) = Settings::parse(r#"{"schema":9,"theme":"midnight","glassFrostLevel":3.0}"#);
         assert!(!changed);
         assert_eq!((s.theme.as_str(), s.glass_frost_level), ("midnight", 1.0));
         assert!(!s.uses_glass_capture());

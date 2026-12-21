@@ -194,6 +194,9 @@ pub fn layout_windows(app: &AppHandle) -> Option<DockLayout> {
     }
 
     sync_extra_docks(app, &settings, &monitor, edge, dock_h);
+    if let Some(island) = app.get_webview_window("music-island") {
+        if !overlays_hidden() { center_and_show(app, &island); }
+    }
 
     if let Some(toast) = app.get_webview_window("toast") {
         let g = toast_geometry(monitor_rect, scale, dock_h, edge);
@@ -328,7 +331,7 @@ pub fn modal_spec(label: &str, lang: Lang) -> Option<(f64, f64, &'static str)> {
         // Music tile detached from the dock (« Détacher »): dragged anywhere, position kept by the page.
         "window-zones" => Some((520.,240.,"WinGlass • Snap")),
         "file-look" => Some((760., 530., "WinGlass • Quick Look")),
-        "music-island" => Some((192.0, 34.0, "WinGlass Island")),
+        "music-island" => Some((246.0, 44.0, "WinGlass Island")),
         "mini-player" => Some((330.0, 60.0, "WinGlass Music")),
         "switcher" => Some((1180.0, 660.0, "WinGlass • Alt + Tab")),
         // Win+A panel; its height follows the screen (`dock_right`).
@@ -420,12 +423,27 @@ pub fn size_music_island(app: &AppHandle, expanded: bool) -> Result<(), String> 
     let preferred = app.state::<AppState>().settings.read().monitor.clone();
     let monitor = pick_monitor(app, preferred.as_deref()).ok_or("monitor unavailable")?;
     let scale = monitor.scale_factor();
-    let width = ((if expanded { 410.0 } else { 192.0 }) * scale).round() as i32;
-    let height = ((if expanded { 260.0 } else { 34.0 }) * scale).round() as i32;
-    let x = monitor.position().x + (monitor.size().width as i32 - width) / 2;
+    let state = app.state::<AppState>();
+    let (edge, dock_h, live) = {
+        let s = state.settings.read();
+        (s.position.clone(), s.dock_height(), s.uses_glass_capture() && !s.performance_mode && !s.capture_visible)
+    };
+    let px = |v: f64| (v * scale).round() as i32;
+    let width_px = monitor.size().width as i32;
+    let height_px = monitor.size().height as i32;
+    let side = px(VERTICAL_THICKNESS + EDGE_MARGIN * 2.);
+    let left = if edge == "left" { side } else { 0 };
+    let right = if edge == "right" { side } else { 0 };
+    let width = px(if expanded { 482. } else { 246. }).min(width_px - left - right - px(12.)).max(1);
+    let height = px(if expanded { 284. } else { 44. }).min(height_px - px(dock_h + EDGE_MARGIN * 3.)).max(1);
+    let x = monitor.position().x + left + (width_px - left - right - width) / 2;
+    // A top dock opens flyouts downwards. Use the opposite edge for the entire island.
+    let y = monitor.position().y + if edge == "top" { height_px - height - px(6.) } else { px(6.) };
     let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    let rect = RECT { left: x, top: y, right: x + width, bottom: y + height };
+    graphics::dxgi_capture::set_island(hwnd.0 as isize, (expanded && live).then_some(rect));
     unsafe {
-        SetWindowPos(hwnd, Some(HWND_TOPMOST), x, monitor.position().y, width, height, SWP_NOACTIVATE)
+        SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE)
             .map_err(|e| e.to_string())?;
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
@@ -724,6 +742,7 @@ pub fn set_menu_backdrop(app: &AppHandle, rect: Option<[f64; 4]>, css_width: f64
 
 /// Bookkeeping once a modal window is gone: forget its hit regions and return its memory.
 pub fn on_modal_destroyed(label: &str) {
+    if label == "music-island" { graphics::dxgi_capture::set_island(0, None); }
     if matches!(label, "settings" | "center" | "clipboard") {
         graphics::set_panel(0, None);
     }

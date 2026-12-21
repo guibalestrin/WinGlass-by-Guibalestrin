@@ -6,7 +6,7 @@
 
 import { useDockIcon } from "../lib/useDockIcon";
 import {
-  AlertTriangle,
+  AlertTriangle, RectangleHorizontal, PanelsTopLeft, AudioLines, Music2,
   ArrowDown,
   ArrowUp,
   CalendarDays,
@@ -59,11 +59,14 @@ import { APP_VOLUME_STEPS, moveId, orderApps } from "../lib/dockApps";
 import { CitySearch } from "../widgets/WeatherWidget";
 import type { AccountStatus, AppEntry, AutomationSettings, Capability, Language, ProviderId, Settings, TaskbarMode } from "../types/winglass";
 
-type Tab = "general" | "appearance" | "widgets" | "modules" | "calendar" | "accounts" | "integrations" | "automations" | "advanced";
+type Tab = "island" | "preferences" | "general" | "appearance" | "widgets" | "modules" | "calendar" | "accounts" | "integrations" | "automations" | "advanced";
 
 const NAV: Array<{ group: TranslationKey; items: Array<{ id: Tab; label: TranslationKey; icon: LucideIcon }> }> = [
-  { group: "settings.group.general", items: [{ id: "general", label: "settings.tab.general", icon: Settings2 }] },
-  { group: "settings.group.appearance", items: [{ id: "appearance", label: "settings.tab.appearance", icon: Palette }] },
+  { group: "settings.desktop", items: [
+    { id: "general", label: "settings.tab.general", icon: PanelsTopLeft },
+    { id: "island", label: "island.tab", icon: RectangleHorizontal },
+    { id: "appearance", label: "settings.tab.appearance", icon: Palette },
+  ] },
   {
     group: "settings.group.widgets",
     items: [
@@ -82,6 +85,7 @@ const NAV: Array<{ group: TranslationKey; items: Array<{ id: Tab; label: Transla
   {
     group: "settings.group.system",
     items: [
+      { id: "preferences", label: "settings.preferences", icon: Settings2 },
       { id: "automations", label: "settings.tab.automations", icon: Zap },
       { id: "advanced", label: "settings.tab.advanced", icon: SlidersHorizontal },
     ],
@@ -97,26 +101,31 @@ const SETTING_INDEX: Array<{ tab: Tab; label: TranslationKey; hint?: Translation
   { tab: "general", label: "settings.hideFullscreen", hint: "settings.hideFullscreenHint" },
   { tab: "general", label: "settings.macosWindowAnimation", hint: "settings.macosWindowAnimationHint" },
   { tab: "general", label: "settings.animSpeed", hint: "settings.animSpeedHint" },
-  { tab: "general", label: "settings.launchAtLogin" },
-  { tab: "general", label: "settings.ecoMode", hint: "settings.ecoModeHint" },
-  { tab: "general", label: "settings.perfMode", hint: "settings.perfModeHint" },
-  { tab: "general", label: "settings.gameMode", hint: "settings.gameModeHint" },
-  { tab: "general", label: "settings.winACenter", hint: "settings.winACenterHint" },
-  { tab: "general", label: "settings.winKeySearch", hint: "settings.winKeySearchHint" },
+  { tab: "preferences", label: "settings.launchAtLogin" },
+  { tab: "preferences", label: "settings.ecoMode", hint: "settings.ecoModeHint" },
+  { tab: "preferences", label: "settings.perfMode", hint: "settings.perfModeHint" },
+  { tab: "preferences", label: "settings.gameMode", hint: "settings.gameModeHint" },
+  { tab: "preferences", label: "settings.winACenter", hint: "settings.winACenterHint" },
+  { tab: "preferences", label: "settings.winKeySearch", hint: "settings.winKeySearchHint" },
   { tab: "widgets", label: "settings.addWidgets", hint: "settings.addWidgetsDesc" },
-  { tab: "general", label: "settings.language" },
+  { tab: "preferences", label: "settings.language" },
   { tab: "appearance", label: "settings.glassStyle" },
   { tab: "appearance", label: "settings.surface" },
   { tab: "appearance", label: "settings.frost" },
-  { tab: "appearance", label: "island.setting" },
+  { tab: "island", label: "island.setting", hint: "island.pair" },
+  { tab: "island", label: "island.clock" },
+  { tab: "island", label: "island.collapseBlur" },
+  { tab: "island", label: "island.home" },
+  { tab: "general", label: "tools.shift" },
+  { tab: "general", label: "settings.taskbar" },
   { tab: "appearance", label: "settings.radius" },
   { tab: "appearance", label: "settings.intensity" },
   { tab: "appearance", label: "sysmenu.ambiance", hint: "settings.ambianceHintUi" },
   { tab: "appearance", label: "sysmenu.clear", hint: "settings.clearHint" },
-  { tab: "appearance", label: "settings.dockHeight" },
+  { tab: "general", label: "settings.dockHeight" },
   { tab: "appearance", label: "settings.glassTint", hint: "settings.glassTintHint" },
   { tab: "appearance", label: "settings.accent" },
-  { tab: "widgets", label: "settings.units" },
+  { tab: "preferences", label: "settings.units" },
   { tab: "widgets", label: "settings.appsScope", hint: "settings.appsScopeHint" },
   { tab: "widgets", label: "settings.appsMax", hint: "settings.appsMaxHint" },
   { tab: "widgets", label: "settings.appVolumeStep", hint: "settings.appVolumeStepHint" },
@@ -161,7 +170,7 @@ function Toggle(props: Omit<Parameters<typeof LiquidGlassToggle>[0], "variant">)
 /** Bento card: molded glass (24 px radius, thick specular rim, `.lgs-glass`), a glass orb top-right. Rows sit on hairlines. */
 function Section(props: { title: string; description?: string; children: ReactNode; span?: 1 | 2; aside?: ReactNode }) {
   return (
-    <section
+    <section data-setting={props.title}
       className="lgs-glass flex min-w-0 flex-col rounded-[24px] p-5"
       style={{ gridColumn: props.span === 1 ? "span 1" : "1 / -1" }}
     >
@@ -338,11 +347,7 @@ function RadialDial(props: { label: string; value: number; min: number; max: num
 // ---------------------------------------------------------------- tabs
 
 function GeneralTab({ s }: { s: Settings }) {
-  const { t, lang } = useI18n();
-  const [framesSupported, setFramesSupported] = useState(true);
-  useEffect(() => {
-    void ipc.explorerFramesSupported().then(setFramesSupported).catch(() => undefined);
-  }, []);
+  const { t } = useI18n();
   const taskbarOptions: Array<{ value: TaskbarMode; label: string }> = [
     { value: "auto_hide", label: t("settings.taskbar.autoHide") },
     { value: "completely_hidden", label: t("settings.taskbar.hidden") },
@@ -362,6 +367,9 @@ function GeneralTab({ s }: { s: Settings }) {
             ]}
             onChange={(position) => void ipc.setDockPosition(position)}
           />
+        </Row>
+        <Row label={t("settings.dockHeight")} hint={`${SIZES[s.size].height}px`}>
+          <Segmented value={s.size} options={SIZE_ORDER.map((id) => ({ value: id, label: t(`size.${id}`) }))} onChange={(size) => update((x) => ({ ...x, size }))} />
         </Row>
         <Row label={t("settings.visibility")} hint={t("settings.autoHideDockHint")}>
           <Segmented
@@ -384,6 +392,21 @@ function GeneralTab({ s }: { s: Settings }) {
             <Toggle label={t("settings.fullscreenDwell")} checked={s.fullscreenDwellReveal} onChange={(v) => update((x) => ({ ...x, fullscreenDwellReveal: v }))} />
           </Row>
         )}
+      </Section>
+      <Section title={t("settings.taskbar")} description={t("settings.taskbarDesc")}>
+        <div className="pt-1">
+          {s.musicIsland ? <span className="text-xs">{t("island.compat")}</span> : <Segmented value={s.taskbarMode} options={taskbarOptions} onChange={(mode) => void ipc.setTaskbarMode(mode)} />}
+        </div>
+        <p className="m-0 text-[11px] lb-muted">
+          {s.taskbarMode === "completely_hidden" ? t("settings.taskbar.hintHidden") : s.taskbarMode === "auto_hide" ? t("settings.taskbar.hintAutoHide") : t("settings.taskbar.hintKeep")}
+        </p>
+      </Section>
+      <Section title={t("settings.windows")}>
+        <Row label={t("tools.shift")}>
+          <Toggle label={t("tools.shift")} checked={!!s.shiftSnap} onChange={v => update(x => ({ ...x, shiftSnap:v }))}/>
+        </Row>
+      </Section>
+      <Section title={t("settings.motion")}>
         <Row label={t("settings.macosWindowAnimation")} hint={t("settings.macosWindowAnimationHint")}>
           <Toggle label={t("settings.macosWindowAnimation")} checked={s.macosWindowAnimation} onChange={(v) => update((x) => ({ ...x, macosWindowAnimation: v }))} />
         </Row>
@@ -404,38 +427,23 @@ function GeneralTab({ s }: { s: Settings }) {
             </div>
           </Row>
         )}
+      </Section>
+    </Bento>
+  );
+}
+
+function PreferencesTab({s}:{s:Settings}) {
+  const {t,lang}=useI18n();
+  const [framesSupported, setFramesSupported] = useState(true);
+  useEffect(() => {
+    void ipc.explorerFramesSupported().then(setFramesSupported).catch(() => undefined);
+  }, []);
+  return (
+    <Bento>
+      <Section title={t("settings.preferences")}>
         <Row label={t("settings.launchAtLogin")}>
           <Toggle label={t("settings.launchAtLogin")} checked={s.launchAtLogin} onChange={(v) => update((x) => ({ ...x, launchAtLogin: v }))} />
         </Row>
-        <Row label={t("settings.ecoMode")} hint={t("settings.ecoModeHint")}>
-          <Toggle label={t("settings.ecoMode")} checked={s.ecoMode} onChange={(v) => update((x) => ({ ...x, ecoMode: v }))} />
-        </Row>
-        <Row label={t("settings.perfMode")} hint={t("settings.perfModeHint")}>
-          <Toggle label={t("settings.perfMode")} checked={s.performanceMode} onChange={(v) => update((x) => ({ ...x, performanceMode: v }))} />
-        </Row>
-        <Row label={t("settings.gameMode")} hint={t("settings.gameModeHint")}>
-          <Toggle label={t("settings.gameMode")} checked={s.gameMode !== false} onChange={(v) => update((x) => ({ ...x, gameMode: v }))} />
-        </Row>
-        <Row label={t("settings.winACenter")} hint={t("settings.winACenterHint")}>
-          <Toggle label={t("settings.winACenter")} checked={s.winACenter !== false} onChange={(v) => update((x) => ({ ...x, winACenter: v }))} />
-        </Row>
-        <Row label="Explorer · WinGlass" hint={framesSupported ? undefined : t("settings.explorerFramesUnsupported")}>
-          <Toggle label="Explorer · WinGlass" disabled={!framesSupported} checked={framesSupported && s.matchExplorerFrames !== false} onChange={(v) => update((x) => ({ ...x, matchExplorerFrames: v }))} />
-        </Row>
-        <Row label={t("settings.mirrorNotifications")} hint={t("settings.mirrorNotificationsHint")}>
-          <Toggle label={t("settings.mirrorNotifications")} checked={s.mirrorNotifications === true} onChange={(v) => update((x) => ({ ...x, mirrorNotifications: v }))} />
-        </Row>
-        <Row label={t("settings.winKeySearch")} hint={t("settings.winKeySearchHint")}>
-          <Toggle label={t("settings.winKeySearch")} checked={s.winKeySearch === true} onChange={(v) => update((x) => ({ ...x, winKeySearch: v }))} />
-        </Row>
-      </Section>
-      <Section span={1} title={t("settings.taskbar")} description={t("settings.taskbarDesc")}>
-        <div className="pt-1">
-          <Segmented value={s.taskbarMode} options={taskbarOptions} onChange={(mode) => void ipc.setTaskbarMode(mode)} />
-        </div>
-        <p className="m-0 text-[11px] lb-muted">
-          {s.taskbarMode === "completely_hidden" ? t("settings.taskbar.hintHidden") : s.taskbarMode === "auto_hide" ? t("settings.taskbar.hintAutoHide") : t("settings.taskbar.hintKeep")}
-        </p>
       </Section>
       <Section span={1} title={t("settings.units")}>
         <Row label={`${t("settings.weather")} · ${t("metric.temp")}`}>
@@ -461,11 +469,68 @@ function GeneralTab({ s }: { s: Settings }) {
           </select>
         </div>
       </Section>
+      <Section title={t("settings.performance")}>
+        <Row label={t("settings.ecoMode")} hint={t("settings.ecoModeHint")}>
+          <Toggle label={t("settings.ecoMode")} checked={s.ecoMode} onChange={(v) => update((x) => ({ ...x, ecoMode: v }))} />
+        </Row>
+        <Row label={t("settings.perfMode")} hint={t("settings.perfModeHint")}>
+          <Toggle label={t("settings.perfMode")} checked={s.performanceMode} onChange={(v) => update((x) => ({ ...x, performanceMode: v }))} />
+        </Row>
+        <Row label={t("settings.gameMode")} hint={t("settings.gameModeHint")}>
+          <Toggle label={t("settings.gameMode")} checked={s.gameMode !== false} onChange={(v) => update((x) => ({ ...x, gameMode: v }))} />
+        </Row>
+      </Section>
+      <Section title={t("settings.windows")}>
+        <Row label={t("settings.winACenter")} hint={t("settings.winACenterHint")}>
+          <Toggle label={t("settings.winACenter")} checked={s.winACenter !== false} onChange={(v) => update((x) => ({ ...x, winACenter: v }))} />
+        </Row>
+        <Row label="Explorer · WinGlass" hint={framesSupported ? undefined : t("settings.explorerFramesUnsupported")}>
+          <Toggle label="Explorer · WinGlass" disabled={!framesSupported} checked={framesSupported && s.matchExplorerFrames !== false} onChange={(v) => update((x) => ({ ...x, matchExplorerFrames: v }))} />
+        </Row>
+        <Row label={t("settings.mirrorNotifications")} hint={t("settings.mirrorNotificationsHint")}>
+          <Toggle label={t("settings.mirrorNotifications")} checked={s.mirrorNotifications === true} onChange={(v) => update((x) => ({ ...x, mirrorNotifications: v }))} />
+        </Row>
+        <Row label={t("settings.winKeySearch")} hint={t("settings.winKeySearchHint")}>
+          <Toggle label={t("settings.winKeySearch")} checked={s.winKeySearch === true} onChange={(v) => update((x) => ({ ...x, winKeySearch: v }))} />
+        </Row>
+      </Section>
       <Section title={t("settings.credits")} description={t("settings.creditsHint", { name: AUTHOR })}>
         <CreditLinks />
       </Section>
     </Bento>
   );
+}
+
+function IslandTab({s}:{s:Settings}){
+  const {t}=useI18n();
+  const media=useHub(h=>h.media);
+  const enabled=!!s.musicIsland;
+  return <Bento>
+    <Section title={t("island.tab")} description={t("island.pair")}>
+      <div className="di-scene" data-side={s.position} aria-hidden>
+        {enabled&&<div className="di-sample">
+          <Music2 size={14}/><span className="truncate">{media.title||"WinGlass"}</span>
+          <AudioLines size={14}/>{s.islandClock!==false&&<time>09:41</time>}
+        </div>}
+        <div className="di-dock">{["#74bfff","#ffbd68","#7fdbc3","#f6f8ff","#f78a92","#bb9eff","#95c8ff"].map((c,i)=>{const Icon=[LayoutGrid,Search,PanelsTopLeft,CalendarDays,Music2,Settings2,Monitor][i];return <i key={c} style={{background:c}}><Icon/></i>;})}</div>
+      </div>
+      <Row label={t("island.setting")}><Toggle label={t("island.setting")} checked={enabled}
+        onChange={v=>update(x=>({...x,musicIsland:v,...(v?{taskbarMode:"completely_hidden" as const,autoHideDock:false}:{})}))}/></Row>
+    </Section>
+    <Section title={t("island.interaction")} description={t("island.shortcuts")}>
+      <Row label={t("island.home")} hint={(!s.islandHome||s.islandHome==="auto")?t("island.autoHint"):undefined}>
+        <select className="di-select" aria-label={t("island.home")} value={s.islandHome??"auto"} onChange={e=>update(x=>({...x,islandHome:e.target.value}))}>
+          <option value="auto">{t("island.auto")}</option>
+          {(["now","media","cards","calendar","timers","shelf","search","system"] as const).map(p=><option key={p} value={p}>{t(`ispage.${p}`)}</option>)}
+        </select>
+      </Row>
+      <Row label={t("island.clock")}><Toggle label={t("island.clock")} checked={s.islandClock!==false} onChange={v=>update(x=>({...x,islandClock:v}))}/></Row>
+      <Row label={t("island.collapseBlur")}><Toggle label={t("island.collapseBlur")} checked={s.islandCollapse!==false} onChange={v=>update(x=>({...x,islandCollapse:v}))}/></Row>
+    </Section>
+    <Section title={t("settings.tab.widgets")} description={t("island.desktopHint")} aside={
+      <button className="lgs-btn lb-focus rounded-full px-4 py-2 text-xs" onClick={()=>void ipc.openWindow("picker","desktop")}>{t("island.gallery")}</button>
+    }>{null}</Section>
+  </Bento>;
 }
 
 function AppearanceTab({ s }: { s: Settings }) {
@@ -596,20 +661,11 @@ function AppearanceTab({ s }: { s: Settings }) {
         </div>
       </Section>
       <Section title={t("settings.surface")} description={t("settings.surfaceDesc")}>
-        <Row label={t("tools.shift")}>
-          <Toggle label={t("tools.shift")} checked={!!s.shiftSnap} onChange={v => update(x => ({ ...x, shiftSnap:v }))}/>
-        </Row>
-        <Row label={t("island.setting")}>
-          <Toggle label={t("island.setting")} checked={!!s.musicIsland} onChange={v => update(x => ({ ...x, musicIsland: v }))} />
-        </Row>
         <Row label={t("sysmenu.ambiance")} hint={t("settings.ambianceHintUi")}>
           <Toggle label={t("sysmenu.ambiance")} checked={s.musicAmbiance} onChange={(v) => update((x) => ({ ...x, musicAmbiance: v }))} />
         </Row>
         <Row label={t("sysmenu.clear")} hint={t("settings.clearHint")}>
           <Toggle label={t("sysmenu.clear")} checked={s.clearMode} onChange={(v) => update((x) => ({ ...x, clearMode: v }))} />
-        </Row>
-        <Row label={t("settings.dockHeight")} hint={`${SIZES[s.size].height}px`}>
-          <Segmented value={s.size} options={SIZE_ORDER.map((id) => ({ value: id, label: t(`size.${id}`) }))} onChange={(size) => update((x) => ({ ...x, size }))} />
         </Row>
         <Row label={t("settings.glassTint")} hint={t("settings.glassTintHint")}>
           <div className="flex gap-1.5" role="radiogroup" aria-label={t("settings.glassTint")}>
@@ -1510,7 +1566,7 @@ export function SettingsModal() {
   useEffect(() => {
     void getVersion().then(setVersion).catch(() => undefined);
     const off = subscribe("settings:navigate", (t) => {
-      if (TABS.some((x) => x.id === t)) setTab(t as Tab);
+      if (TABS.some((x) => x.id === t)) {setQuery("");setTab(t as Tab);}
     });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") void ipc.closeWindow("settings");
@@ -1568,6 +1624,7 @@ export function SettingsModal() {
   const settingHits = q ? smartFilter(SETTING_INDEX, q, (x) => [...both(t, x.label), ...(x.hint ? both(t, x.hint) : [])]).slice(0, 8) : [];
   const widgetHits = q ? searchWidgets(q, "All", i18n).slice(0, 5) : [];
   const jumpTo = (hit: (typeof SETTING_INDEX)[number]) => {
+    setQuery("");
     setTab(hit.tab);
     setFocusSetting(t(hit.label));
   };
@@ -1676,7 +1733,7 @@ export function SettingsModal() {
                       aria-current={active ? "page" : undefined}
                       className={`lb-focus flex items-center gap-2.5 rounded-full border-none px-3 py-[7px] text-start text-[12.5px]${active ? " lb-glass-capsule" : ""}`}
                       style={active ? { color: "var(--lb-text)", fontWeight: 650 } : { background: "transparent", color: "var(--lb-text)", fontWeight: 450 }}
-                      onClick={() => setTab(id)}
+                      onClick={() => {setQuery("");setTab(id);}}
                     >
                       <Icon size={15} strokeWidth={active ? 2.5 : 2.1} style={{ color: active ? "var(--set-accent)" : "var(--lb-muted)" }} />
                       <span className="min-w-0 flex-1 truncate">{t(label)}</span>
@@ -1707,11 +1764,15 @@ export function SettingsModal() {
               <X size={16} />
             </button>
           </div>
-          <div className="lb-thin-scroll flex-1 overflow-y-auto pb-20 ps-2 pe-4">
+          <div key={tab} className="lb-thin-scroll flex-1 overflow-y-auto pb-3 ps-2 pe-4">
             {!settings ? (
               <div className="py-10 text-center lb-muted">{t("common.loading")}</div>
             ) : tab === "general" ? (
               <GeneralTab s={settings} />
+            ) : tab === "island" ? (
+              <IslandTab s={settings}/>
+            ) : tab === "preferences" ? (
+              <PreferencesTab s={settings}/>
             ) : tab === "appearance" ? (
               <AppearanceTab s={settings} />
             ) : tab === "widgets" ? (
@@ -1731,11 +1792,11 @@ export function SettingsModal() {
             )}
           </div>
 
-          {/* floating action / status bar */}
+          {/* Reserve space for status, even when the settings list scrolls. */}
           <div
-            className="lgs-glass absolute bottom-3 start-2 end-4 flex items-center gap-3 rounded-full py-1.5 ps-1.5 pe-4"
+            className={`${tab==="appearance"?"lgs-glass":""} mb-3 ms-2 me-4 flex items-center gap-3 rounded-full py-1.5 ps-1.5 pe-4`}
           >
-            <button
+            {tab==="appearance"&&<button
               className={`${confirmReset ? "lgs-danger" : "lgs-btn"} lb-focus rounded-full border-none px-3 py-1.5 text-[12px] font-semibold`}
               disabled={!settings}
               onClick={() => {
@@ -1745,8 +1806,8 @@ export function SettingsModal() {
               }}
             >
               {confirmReset ? t("settings.resetConfirm") : t("settings.resetDefaults")}
-            </button>
-            <span className="min-w-0 flex-1 truncate text-[11.5px] lb-faint">{confirmReset ? t("settings.resetScope") : ""}</span>
+            </button>}
+            <span className="min-w-0 flex-1 truncate text-[11.5px] lb-faint">{tab==="appearance"&&confirmReset ? t("settings.resetScope") : ""}</span>
             <span className="flex shrink-0 items-center gap-1.5 text-[11.5px]" role="status" style={{ color: saving ? "var(--lb-muted)" : "var(--lb-green)" }}>
               {saving ? <RefreshCw size={12} className="animate-spin" /> : <Check size={12} strokeWidth={2.8} />}
               {saving ? t("common.saving") : t("settings.allSaved")}

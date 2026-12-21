@@ -74,7 +74,7 @@ pub fn status() -> String {
 /// The body is the only per-response allocation (the scheme handler must own what it returns).
 /// `panel`: the Settings window's frame: half resolution, RGBA, `X-Inner` = the captured area inside
 /// the window (half-resolution px), `X-Lum` = its mean relative luminance.
-pub fn capture_response(panel: bool) -> Response<Vec<u8>> {
+pub fn capture_response(panel: bool, island: bool) -> Response<Vec<u8>> {
     let builder = || {
         Response::builder()
             .header("Access-Control-Allow-Origin", "*")
@@ -93,7 +93,7 @@ pub fn capture_response(panel: bool) -> Response<Vec<u8>> {
             .header("X-Lum", format!("{:.4}", frame.lum))
             .body(frame.bgra.clone())
     };
-    let frame = if panel { dxgi_capture::with_panel(respond) } else { dxgi_capture::with_latest(respond) };
+    let frame = if island { dxgi_capture::with_island(respond) } else if panel { dxgi_capture::with_panel(respond) } else { dxgi_capture::with_latest(respond) };
     let response = frame
         .unwrap_or_else(|| builder().status(StatusCode::NO_CONTENT).body(Vec::new()));
     response.unwrap_or_else(|_| Response::new(Vec::new()))
