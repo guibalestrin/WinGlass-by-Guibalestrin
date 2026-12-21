@@ -133,6 +133,8 @@ export const pt: Dictionary = {
   "desk.move": "Arraste para posicionar",
   "desk.tickers": "Digite pelo menos um ticker",
   "desk.symbols": "Códigos dos ativos (até seis)",
+  "desk.drag": "Arraste para fora para posicionar · Esc cancela",
+  "ispage.cards": "Widgets",
   "desk.add": "Adicionar à área de trabalho",
   "desk.new": "Novo widget",
   "desk.installed": "Na área de trabalho",

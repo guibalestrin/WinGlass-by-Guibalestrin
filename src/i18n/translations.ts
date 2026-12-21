@@ -148,6 +148,8 @@ const en = {
   "desk.move": "Drag to position",
   "desk.tickers": "Enter at least one ticker",
   "desk.symbols": "Ticker symbols (up to six)",
+  "desk.drag": "Drag outside to place · Esc to cancel",
+  "ispage.cards": "Widgets",
   "desk.add": "Add to desktop",
   "desk.new": "New widget",
   "desk.installed": "On your desktop",

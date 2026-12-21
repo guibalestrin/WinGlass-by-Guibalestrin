@@ -1,3 +1,4 @@
+import { useDesktopDrop } from "./IslandCards";
 import { useEffect, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useI18n } from "../i18n";
@@ -18,7 +19,8 @@ export function DesktopGallery(){
   }
   const current=editing?items.find(c=>c.id===editing):undefined;
   const draft:DesktopCard={id:editing??"preview",kind,size,symbols:normalizeSymbols(symbols),x:current?.x??0.03+0.24*(items.length%4),y:current?.y??0.06+0.25*(Math.floor(items.length/4)%4),photo:current?.photo};
-  async function save(){
+  const {dragging,handlers}=useDesktopDrop(size,p=>{if(!busy)void save(p);});
+  async function save(point?:{x:number;y:number}){
     setError("");setBusy(true);let uploaded:string|undefined;
     try{
       if(kind==="stocks"&&!draft.symbols.length) throw new Error(t("desk.tickers"));
@@ -29,7 +31,7 @@ export function DesktopGallery(){
         uploaded=await ipc.mediaFrameSave(new Uint8Array(await file.arrayBuffer()),ext,null);
       }
       const old=editing?readCard(editing):null;
-      const next={...draft, id:editing??crypto.randomUUID(),x:old?.x??draft.x,y:old?.y??draft.y,photo:uploaded??old?.photo};
+      const next={...draft, id:editing??crypto.randomUUID(),x:old?.x??draft.x,y:old?.y??draft.y,...point,photo:uploaded??old?.photo};
       await saveCard(next);
       uploaded=undefined;
       if(old?.photo&&old.photo!==next.photo)await ipc.mediaFrameDelete(old.photo);
@@ -45,7 +47,7 @@ export function DesktopGallery(){
   return <div className="dw-gallery">
     <nav aria-label={t("desk.gallery")}>{kinds.map(k=>{const Glyph=icons[k];return <button key={k} disabled={busy} aria-pressed={kind===k} onClick={()=>choose(k)}><Glyph size={16}/>{t(`desk.${k}`)}</button>;})}</nav>
     <div className="dw-stage">
-      <div className="dw-preview" aria-label={t("desk.sample")}><div style={{width:size==="s"?156:326,height:size==="l"?326:156}}><PreviewContext.Provider value={true}><DesktopFace key={kind} card={draft}/></PreviewContext.Provider></div></div>
+      <small>{t("desk.drag")}</small><div {...handlers} tabIndex={0} data-moving={dragging} className="dw-preview" aria-label={t("desk.sample")}><div style={{width:size==="s"?156:326,height:size==="l"?326:156}}><PreviewContext.Provider value={true}><DesktopFace key={kind} card={draft}/></PreviewContext.Provider></div></div>
       <div className="dw-toolbar">{(["s","m","l"] as const).map(v=><button key={v} disabled={busy} aria-pressed={size===v} onClick={()=>setSize(v)}>{t(`desk.size.${v}`)}</button>)}</div>
       {kind==="stocks"&&<label>{t("desk.symbols")}<input value={symbols} onChange={e=>setSymbols(e.target.value)}/></label>}
       {kind==="photo"&&<label>{t("desk.photo")}<input key={fileKey} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}

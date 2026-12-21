@@ -1,3 +1,4 @@
+import { IslandCards } from "./IslandCards";
 import { IslandTools, islandPages, type IslandPage } from "./IslandTools";
 import { LiveLyrics } from "../widgets/LiveLyrics";
 import { AudioLines, ChevronDown, Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
@@ -36,7 +37,7 @@ export function MusicIsland() {
   return (
     <section onWheel={e=>{if(!expanded&&Math.abs(e.deltaY)>1)void ipc.audioStep(e.deltaY<0?2:-2).catch(err=>setError(errorMessage(err)));}} className="wg-island" data-expanded={expanded} onKeyDown={e => {
       if (expanded && !(e.target as Element).closest("input,textarea") && ["ArrowLeft","ArrowRight"].includes(e.key)) {
-        e.preventDefault();setPage(islandPages[(islandPages.indexOf(page)+(e.key==="ArrowLeft"?6:1))%7]);
+        e.preventDefault();setPage(islandPages[(islandPages.indexOf(page)+(e.key==="ArrowLeft"?islandPages.length-1:1))%islandPages.length]);
       }
       if (expanded && e.key === "Escape") void toggle();
     }}>
@@ -54,7 +55,7 @@ export function MusicIsland() {
       </button>
       {expanded && <>
         <nav className="wg-island-nav">{islandPages.map(p=><button key={p} aria-pressed={p===page} onClick={()=>setPage(p)}>{t(`ispage.${p}`)}</button>)}</nav>
-        {page!=="media"?<IslandTools page={page}/>:<>
+        {page==="cards"?<IslandCards/>:page!=="media"?<IslandTools page={page}/>:<>
         <div className="wg-island-progress" dir="ltr">
           <span>{formatClock(position / 1000)}</span>
           <input type="range" min={0} max={media.durationMs || 1} step={1} value={position}

@@ -7,7 +7,7 @@ import { formatBytesPerSecond, formatTime } from "../lib/format";
 import { showFile } from "./FileLook";
 import { PomodoroWidget, StopwatchWidget } from "../widgets/UtilityWidgets";
 import type { AppHit, CalendarData, ShelfItem } from "../types/winglass";
-export const islandPages=["media","now","calendar","search","shelf","timers","system"] as const;
+export const islandPages=["media","cards","now","calendar","search","shelf","timers","system"] as const;
 export type IslandPage=typeof islandPages[number];
 
 function Finder(){
