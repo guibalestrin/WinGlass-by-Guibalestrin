@@ -113,6 +113,9 @@ export function MusicIsland() {
     }catch(e){fail(e);}finally{busy.current=false;}
   }
   useEffect(()=>{
+    if(expanded && document.activeElement===document.body){
+      document.querySelector<HTMLButtonElement>(".di nav [aria-pressed=true]")?.focus({preventScroll:true});
+    }
     if(!expanded||settings?.islandCollapse===false)return;
     const close=()=>void resize(false);
     window.addEventListener("blur",close);

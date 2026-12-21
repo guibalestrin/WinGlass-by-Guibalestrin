@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { useI18n } from "../i18n";
-import { kinds, saveCard, type CardSize, type CardKind } from "../lib/desktopCards";
+import { kinds, nextCardPosition, saveCard, type CardSize, type CardKind } from "../lib/desktopCards";
 import { colors, icons } from "./DesktopWidgets";
 import { errorMessage } from "../lib/ipc";
 
@@ -46,7 +46,7 @@ function Tile({kind,report}:{kind:CardKind;report:(s:string)=>void}){
       report("✓ "+t(`desk.${kind}`));
     }catch(e){report(errorMessage(e));}
   }
-  return <button {...handlers} data-moving={dragging} onClick={e=>{if(e.detail===0||!suppressClick.current)void add({x:.06,y:.1});}}>
+  return <button {...handlers} data-moving={dragging} onClick={e=>{if(e.detail===0||!suppressClick.current)void add(nextCardPosition(size));}}>
     <Icon size={19} color={colors[kind]}/>{t(`desk.${kind}`)}
   </button>;
 }

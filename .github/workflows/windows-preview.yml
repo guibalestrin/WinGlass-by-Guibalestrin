@@ -52,4 +52,4 @@ jobs:
           cd installer
           sha256sum *-setup.exe > SHA256SUMS.txt
           tag="preview-${SOURCE_SHA:0:12}"
-          gh release create "$tag" --target "$SOURCE_SHA" --prerelease --title "WinGlass 1.4.2 · Windows x64" --notes "Prévia para Windows x64 com Dynamic Island e widgets de área de trabalho." ./*-setup.exe SHA256SUMS.txt
+          gh release create "$tag" --target "$SOURCE_SHA" --prerelease --title "WinGlass 1.4.3 · Windows x64" --notes "Prévia para Windows x64 com Dynamic Island e widgets de área de trabalho." ./*-setup.exe SHA256SUMS.txt

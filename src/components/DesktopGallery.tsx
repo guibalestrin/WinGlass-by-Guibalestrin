@@ -4,7 +4,7 @@ import { Check, Plus, Trash2 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { PreviewContext } from "../lib/hooks";
 import { errorMessage, ipc } from "../lib/ipc";
-import { desktopCards, kinds, normalizeSymbols, readCard, removeCard, saveCard, type CardKind, type CardSize, type DesktopCard } from "../lib/desktopCards";
+import { desktopCards, kinds, nextCardPosition, normalizeSymbols, readCard, removeCard, saveCard, type CardKind, type CardSize, type DesktopCard } from "../lib/desktopCards";
 import { DesktopFace, icons } from "./DesktopWidgets";
 
 export function DesktopGallery(){
@@ -31,7 +31,7 @@ export function DesktopGallery(){
         uploaded=await ipc.mediaFrameSave(new Uint8Array(await file.arrayBuffer()),ext,null);
       }
       const old=editing?readCard(editing):null;
-      const next={...draft, id:editing??crypto.randomUUID(),x:old?.x??draft.x,y:old?.y??draft.y,...point,photo:uploaded??old?.photo};
+      const next={...draft, id:editing??crypto.randomUUID(),x:old?.x??draft.x,y:old?.y??draft.y,...(point??(old?{}:nextCardPosition(size))),photo:uploaded??old?.photo};
       await saveCard(next);
       uploaded=undefined;
       if(old?.photo&&old.photo!==next.photo)await ipc.mediaFrameDelete(old.photo);

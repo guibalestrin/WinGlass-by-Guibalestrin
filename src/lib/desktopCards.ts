@@ -37,3 +37,23 @@ export async function removeCard(card: DesktopCard) {
 export function normalizeSymbols(input: string) {
   return [...new Set(input.toUpperCase().split(/[,\s]+/).filter(v => /^[A-Z0-9.^=-]{1,18}$/.test(v)))].slice(0, 6);
 }
+
+/** Scan in logical desktop pixels. The native host stores fractions of usable travel. */
+export function nextCardPosition(size:CardSize) {
+  const width=screen.availWidth, height=screen.availHeight;
+  const dims=(value:CardSize)=>({w:value==="s"?156:326,h:value==="l"?326:156});
+  const {w,h}=dims(size);
+  const existing=desktopCards().map(c=>{
+    const d=dims(c.size);
+    return {...d,x:c.x*(width-d.w),y:c.y*(height-d.h)};
+  });
+  // Keep the top centre free for the island, and leave room for the dock on any edge.
+  for(let y=96;y+h<=height-94;y+=170){
+    for(let x=104;x+w<=width-94;x+=170){
+      if(existing.every(c=>x+w+10<=c.x||x>=c.x+c.w+10||y+h+10<=c.y||y>=c.y+c.h+10))
+        return {x:x/(width-w),y:y/(height-h)};
+    }
+  }
+  const n=existing.length%12;
+  return {x:.08+n*.045,y:.14+n*.045};
+}
