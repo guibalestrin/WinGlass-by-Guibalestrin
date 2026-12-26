@@ -1,0 +1,37 @@
+name: Orla Windows
+on:
+  push:
+    branches: [build/orla-windows]
+    paths: [orla-src.zip]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: Expand-Archive orla-src.zip .
+      - working-directory: Orla
+        run: cargo build --locked --release -p lucent-app --bin orla --target-dir target
+      - run: |
+          @'
+          Unicode true
+          Name "Orla"
+          OutFile "Orla-Setup.exe"
+          InstallDir "$LOCALAPPDATA\Programs\Orla"
+          RequestExecutionLevel user
+          Page directory
+          Page instfiles
+          Section
+          SetOutPath "$INSTDIR"
+          File "Orla\target\release\orla.exe"
+          File "Orla\LICENSE"
+          File "Orla\CREDITS.md"
+          CreateShortcut "$SMPROGRAMS\Orla.lnk" "$INSTDIR\orla.exe"
+          SectionEnd
+          '@ | Set-Content orla.nsi
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" orla.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orla-Setup
+          path: Orla-Setup.exe
