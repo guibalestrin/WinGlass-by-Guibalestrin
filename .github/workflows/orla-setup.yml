@@ -1,0 +1,39 @@
+name: Orla Setup
+on:
+  push:
+    branches: [build/orla-windows]
+    paths: [.github/workflows/orla-setup.yml]
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: Expand-Archive orla-src.zip .
+      - working-directory: Orla
+        run: cargo build --locked --release -p lucent-app --bin orla --target-dir target
+      - run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y }
+          @'
+          [Setup]
+          AppName=Orla
+          AppVersion=3.0.29
+          DefaultDirName={localappdata}\Programs\Orla
+          PrivilegesRequired=lowest
+          OutputDir=output
+          OutputBaseFilename=Orla-Setup
+          [Files]
+          Source: "Orla\target\release\orla.exe"; DestDir: "{app}"
+          Source: "Orla\LICENSE"; DestDir: "{app}"
+          Source: "Orla\CREDITS.md"; DestDir: "{app}"
+          [Icons]
+          Name: "{userprograms}\Orla"; Filename: "{app}\orla.exe"
+          '@ | Set-Content orla.iss
+          & $iscc orla.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orla-Setup
+          path: output/Orla-Setup.exe
+          if-no-files-found: error
